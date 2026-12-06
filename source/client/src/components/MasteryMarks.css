@@ -1,0 +1,116 @@
+.mastery-marks {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--mark-w);
+    height: var(--mark-h);
+    margin-left: calc(var(--mark-w) / -2);
+    margin-top: calc(var(--mark-h) / -2);
+    pointer-events: none;
+}
+
+.mastery-marks__bar {
+    position: absolute;
+    left: 50%;
+    bottom: -70px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.mastery-marks__button,
+.mastery-marks__nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--rl-line);
+    border-radius: 999px;
+    background: var(--rl-surface);
+    color: var(--rl-ink-muted);
+    box-shadow: var(--rl-shadow-popover);
+    cursor: pointer;
+    pointer-events: auto;
+    transition:
+        transform var(--rl-dur-fast) var(--rl-ease-standard),
+        color var(--rl-dur-fast) var(--rl-ease-standard),
+        border-color var(--rl-dur-fast) var(--rl-ease-standard),
+        background-color var(--rl-dur-fast) var(--rl-ease-standard);
+}
+
+.mastery-marks__button {
+    width: 50px;
+    height: 50px;
+}
+
+.mastery-marks__nav {
+    width: var(--rl-tap-min);
+    height: var(--rl-tap-min);
+}
+
+.mastery-marks__button:hover,
+.mastery-marks__nav:hover {
+    color: var(--rl-ink);
+    background: var(--rl-surface-subtle);
+}
+
+.mastery-marks__button:active,
+.mastery-marks__nav:active {
+    transform: scale(0.93);
+}
+
+.mastery-marks__button:focus-visible,
+.mastery-marks__nav:focus-visible {
+    outline: 2px solid var(--rl-accent);
+    outline-offset: 3px;
+}
+
+.mastery-marks__button--mastered[aria-pressed='true'] {
+    color: var(--mastery-master);
+    border-color: var(--mastery-master);
+    background: color-mix(in srgb, var(--mastery-master) 16%, var(--rl-surface));
+}
+
+.mastery-marks__button--unmastered[aria-pressed='true'] {
+    color: var(--mastery-not-mastered);
+    border-color: var(--mastery-not-mastered);
+    background: color-mix(in srgb, var(--mastery-not-mastered) 16%, var(--rl-surface));
+}
+
+.mastery-marks__progress {
+    min-width: 48px;
+    text-align: center;
+    font-family: var(--rl-font-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--rl-ink-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+    .mastery-marks__bar {
+        bottom: -62px;
+        gap: 6px;
+    }
+
+    .mastery-marks__button {
+        width: 46px;
+        height: 46px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mastery-marks__button,
+    .mastery-marks__nav {
+        transition: none;
+    }
+
+    .mastery-marks__button:active,
+    .mastery-marks__nav:active {
+        transform: none;
+    }
+}

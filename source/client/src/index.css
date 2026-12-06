@@ -1,45 +1,29 @@
 @import './views.css';
 
 /*
- * The frame of the application. There is no sidebar and no background
- * component any more: every view draws its own top bar and its own columns,
- * so the shell only holds the padding of the page and its upper limit.
+ * The frame of the application. Every view draws its own top bar and layout,
+ * so the shell only bounds width, viewport height, and responsive padding.
  */
 .app-shell {
     position: relative;
-    min-height: 100vh;
-}
-
-.app-shell__content {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: 24px;
-    box-sizing: border-box;
-}
-
-.app-shell__main {
-    width: 100%;
-    min-width: 0;
-}
-
-
-/* Moss prototype shell: let the paper canvas breathe without forcing a fixed viewport. */
-.app-shell {
     min-height: 100dvh;
     overflow-x: clip;
 }
 
 .app-shell__content {
+    position: relative;
+    z-index: var(--rl-z-base);
+    width: 100%;
     max-width: 1640px;
     min-height: 100dvh;
+    margin: 0 auto;
     padding: clamp(16px, 2.2vw, 36px);
     padding-bottom: calc(clamp(16px, 2.2vw, 36px) + env(safe-area-inset-bottom));
+    box-sizing: border-box;
 }
 
 .app-shell__main {
+    width: 100%;
     min-width: 0;
 }
 

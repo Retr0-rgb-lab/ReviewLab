@@ -1,187 +1,16 @@
 /*
- * The file view: the top bar, the three columns and the pieces that belong to
- * them.
- *
- * The colours come from the variables of the application, so the dark theme
- * follows without a second set of rules. The green and the red of the mastery
- * buttons are the two colours of the states themselves.
+ * The file view: layout, columns, edit split, menus and responsive rules.
  */
 
 .file-view--panel {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 24px;
     box-sizing: border-box;
-    height: calc(100vh - 48px);
-    min-height: 560px;
-    /* Clears the fixed dock. Border-box keeps this inside the desktop height
-       so the columns shrink instead of the page growing a second scroll. */
-    padding-bottom: 96px;
+    min-height: calc(100dvh - 48px);
+    height: auto;
+    padding-bottom: 92px;
     color: var(--rl-ink);
-}
-
-/* ------------------------------------------------------------- the top bar */
-
-.file-view__topbar {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex: none;
-}
-
-/* The search button is a white capsule with a thin line of a magnifier. */
-.file-view__search {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 36px;
-    padding: 0 16px;
-    border: 1px solid var(--rl-line);
-    border-radius: 999px;
-    background: var(--rl-surface);
-    color: var(--rl-ink);
-    font: inherit;
-    font-size: 0.9rem;
-    cursor: pointer;
-    transition: background-color 160ms ease, color 160ms ease;
-}
-
-.file-view__search:hover {
-    background: var(--rl-surface-raised);
-    color: var(--rl-ink-muted);
-}
-
-.file-view__search:focus-visible {
-    outline: 2px solid var(--rl-accent);
-    outline-offset: 2px;
-}
-
-.file-view__identity {
-    flex: 1;
-    min-width: 0;
-}
-
-.file-view__name {
-    margin: 0;
-    width: fit-content;
-    max-width: 100%;
-    padding-left: 10px;
-    border-left: 2px solid var(--rl-accent);
-    font-family: sans-serif;
-    font-size: 34px;
-    font-weight: 600;
-    line-height: 1.2;
-    color: var(--rl-ink);
-    /* Break on spaces so a level name is not split inside a word. */
-    overflow-wrap: normal;
-    cursor: text;
-}
-
-.file-view__name-input {
-    width: 100%;
-    box-sizing: border-box;
-    font-family: sans-serif;
-    font-size: 34px;
-    font-weight: 600;
-    line-height: 1.2;
-    padding: 2px 6px;
-    border: 1px solid var(--rl-accent);
-    border-radius: 8px;
-    background: var(--rl-surface);
-    color: var(--rl-ink);
-}
-
-.file-view__meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 6px 0 0;
-    font-size: 0.85rem;
-    color: var(--rl-ink-muted);
-}
-
-.file-view__breadcrumb {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.file-view__crumb {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.file-view__crumb-link {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--rl-ink-muted);
-    font: inherit;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-}
-
-.file-view__crumb-link:hover {
-    color: var(--rl-ink);
-}
-
-.file-view__crumb-link:focus-visible {
-    outline: 2px solid var(--rl-accent);
-    outline-offset: 2px;
-}
-
-.file-view__crumb-current {
-    color: var(--rl-ink);
-}
-
-.file-view__crumb-sep {
-    color: var(--rl-ink-muted);
-}
-
-.file-view__dot {
-    color: var(--rl-ink-muted);
-}
-
-.file-view__counts {
-    color: var(--rl-ink-muted);
-    white-space: nowrap;
-}
-
-/* The theme switch. The knob on the left is the light theme. */
-.file-view__theme {
-    position: relative;
-    flex: none;
-    width: 52px;
-    height: 28px;
-    padding: 0;
-    border: 1px solid var(--rl-line);
-    border-radius: 999px;
-    background: var(--rl-surface);
-    cursor: pointer;
-}
-
-.file-view__theme-knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--rl-ink);
-    transition: transform 180ms ease;
-}
-
-.file-view__theme[data-dark='true'] .file-view__theme-knob {
-    transform: translateX(24px);
-}
-
-.file-view__theme:focus-visible {
-    outline: 2px solid var(--rl-accent);
-    outline-offset: 2px;
 }
 
 /* -------------------------------------------------------------- the columns */
@@ -191,40 +20,58 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 288px minmax(0, 1fr) 64px;
-    gap: 28px;
+    grid-template-columns: 256px minmax(0, 1fr) 76px;
+    gap: 24px;
 }
 
-/* The cards sit on the page, not inside a panel. Overflow stays visible so
-   the right-hand slivers are not cut off by a column edge. */
 .file-view__stage {
     position: absolute;
     inset: 0;
-    z-index: 4;
-    /* auto, with the inset, stretches to the pane. 100% would ignore right and bottom. */
+    z-index: var(--rl-z-base);
     width: auto;
     height: auto;
     min-height: 0;
     overflow: visible;
     pointer-events: none;
-    transition:
-        left 360ms cubic-bezier(0.16, 1, 0.3, 1),
-        right 360ms cubic-bezier(0.16, 1, 0.3, 1),
-        top 360ms cubic-bezier(0.16, 1, 0.3, 1),
-        bottom 360ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity var(--rl-dur-mid) var(--rl-ease-standard);
 }
 
 .file-view__stage .arc-gallery__card {
     pointer-events: auto;
 }
 
-/* Edit mode: the side columns leave, and the card and the editor share
-   the space under the top bar. The stage transition lives on the stage
-   itself, so leaving Edit animates back instead of snapping. */
+.file-view__marks {
+    position: absolute;
+    inset: 0;
+    z-index: var(--rl-z-raised);
+    pointer-events: none;
+}
+
+@media (min-width: 1100px) {
+    .file-view:not(.file-view--editing) .file-view__stage.arc-gallery--row .arc-gallery__card {
+        margin-left: calc(var(--row-w) / -2 + 120px);
+    }
+
+    .file-view:not(.file-view--editing) .file-view__marks .mastery-marks {
+        margin-left: calc(var(--mark-w) / -2 + 120px);
+    }
+}
+
+@media (min-width: 1280px) {
+    .file-view:not(.file-view--editing) .file-view__stage.arc-gallery--row .arc-gallery__card {
+        margin-left: calc(var(--row-w) / -2 + 100px);
+    }
+
+    .file-view:not(.file-view--editing) .file-view__marks .mastery-marks {
+        margin-left: calc(var(--mark-w) / -2 + 100px);
+    }
+}
+
+/* Edit mode: side columns fade out and the card shares the stage with the editor. */
 .file-view__left,
 .file-view__right,
 .file-view__center {
-    transition: opacity 280ms ease;
+    transition: opacity var(--rl-dur-slow) var(--rl-ease-standard);
 }
 
 .file-view--editing .file-view__left,
@@ -233,7 +80,7 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity 180ms ease, visibility 0s linear 180ms;
+    transition: opacity var(--rl-dur-mid) var(--rl-ease-standard), visibility 0s linear var(--rl-dur-mid);
 }
 
 .file-view--editing .file-view__stage {
@@ -245,18 +92,18 @@
 
 .file-view__editor {
     position: absolute;
-    z-index: 5;
+    z-index: var(--rl-z-raised);
     left: calc(50% + 16px);
     right: 8px;
     top: 8px;
     bottom: 8px;
     min-width: 0;
     min-height: 0;
-    animation: file-editor-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: file-editor-in var(--rl-dur-slow) var(--rl-ease-emphasized);
 }
 
 .file-view__editor--leave {
-    animation: file-editor-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    animation: file-editor-out var(--rl-dur-mid) var(--rl-ease-exit) forwards;
     pointer-events: none;
 }
 
@@ -282,120 +129,32 @@
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .file-view__stage,
-    .file-view__left,
-    .file-view__right,
-    .file-view__center {
-        transition: none;
-    }
-
-    .file-view__editor,
-    .file-view__editor--leave {
-        animation: none;
-    }
-}
-
 .file-view__left {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 20px;
+    padding-top: 4px;
     min-width: 0;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-width: none;
 }
 
-/* The folders of the level, one row each. */
-.file-view__folders {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+.file-view__left::-webkit-scrollbar {
+    width: 0;
+    height: 0;
 }
 
-.file-view__folder-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
+.file-view__left .mastery-dial {
+    margin-top: auto;
 }
 
-.file-view__folder-button {
-    flex: 1;
-    min-width: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--rl-ink);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 160ms ease;
-}
-
-.file-view__folder-button:hover {
-    background: var(--rl-surface-raised);
-}
-
-.file-view__folder-button:focus-visible {
-    outline: 2px solid var(--rl-accent);
-    outline-offset: -2px;
-}
-
-.file-view__folder-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.file-view__folder-input {
-    flex: 1;
-    min-width: 0;
-    font: inherit;
-    padding: 6px 8px;
-    border: 1px solid var(--rl-accent);
-    border-radius: 8px;
-    background: var(--rl-surface);
-    color: var(--rl-ink);
-}
-
-.file-view__folder-delete {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--rl-ink-muted);
-    cursor: pointer;
-    transition: color 160ms ease, background-color 160ms ease;
-}
-
-.file-view__folder-delete:hover {
-    color: var(--rl-danger);
-    background: var(--rl-surface-raised);
-}
-
-.file-view__folder-delete:focus-visible {
-    outline: 2px solid var(--rl-danger);
-    outline-offset: 1px;
-}
-
-/* The cards of the level in the middle. The page itself is the surface.
-   A second rounded panel behind the cards would nest one card in another. */
 .file-view__center {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    min-height: 0;
+    min-height: 500px;
     overflow: visible;
     padding-bottom: 0;
     border: 0;
@@ -413,7 +172,7 @@
 .file-view__center > .arc-gallery {
     flex: 1 1 auto;
     height: auto;
-    min-height: 320px;
+    min-height: 500px;
 }
 
 .file-view__center-message {
@@ -425,54 +184,10 @@
     margin: 24px;
 }
 
-/* The rail of the favorites on the right. */
 .file-view__right {
     display: flex;
     justify-content: flex-end;
     min-width: 0;
-}
-
-/* ------------------------------------------------------- the mastery buttons */
-
-.file-view__mastery {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.file-view__mastery-button {
-    min-height: 36px;
-    padding: 8px 14px;
-    border: 1px solid var(--rl-line);
-    border-radius: 999px;
-    background: var(--rl-surface-raised);
-    color: var(--rl-ink-muted);
-    font: inherit;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
-}
-
-.file-view__mastery-button:hover {
-    border-color: currentColor;
-}
-
-.file-view__mastery-button:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-}
-
-.file-view__mastery-button--mastered[aria-pressed='true'] {
-    color: var(--mastery-master);
-    border-color: var(--mastery-master);
-    background: color-mix(in srgb, var(--mastery-master) 16%, transparent);
-}
-
-.file-view__mastery-button--unmastered[aria-pressed='true'] {
-    color: var(--mastery-not-mastered);
-    border-color: var(--mastery-not-mastered);
-    background: color-mix(in srgb, var(--mastery-not-mastered) 16%, transparent);
 }
 
 /* ---------------------------------------------------------- the empty level */
@@ -493,56 +208,128 @@
     color: var(--rl-ink-muted);
 }
 
+.file-view__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    box-sizing: border-box;
+    border: 1px solid var(--rl-line);
+    border-radius: 999px;
+    background: var(--rl-surface);
+    color: var(--rl-ink);
+    font: inherit;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: transform var(--rl-dur-fast) var(--rl-ease-standard), background-color var(--rl-dur-fast) var(--rl-ease-standard);
+}
+
+.file-view__button:hover {
+    background: var(--rl-surface-subtle);
+}
+
+.file-view__button:active {
+    transform: scale(0.97);
+}
+
 .file-view__button--primary {
-    border-color: var(--rl-ink);
-    background: var(--rl-ink);
-    color: var(--rl-surface);
+    border-color: var(--rl-primary);
+    border-radius: var(--rl-radius-md);
+    background: var(--rl-primary);
+    color: var(--rl-canvas);
+    box-shadow: var(--rl-shadow-popover);
+}
+
+.file-view__button--primary:hover {
+    background: var(--rl-primary);
+    opacity: 0.92;
+}
+
+.file-view__rest {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.file-view__filterbar {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    border: 1px solid color-mix(in srgb, var(--rl-favorite) 42%, var(--rl-line));
+    border-radius: var(--rl-radius-md);
+    background: var(--rl-surface);
+}
+
+.file-view__filterbar-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--rl-ink);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.file-view__filterbar-label svg {
+    color: var(--rl-favorite);
 }
 
 /* ------------------------------------------------------ the create menu */
 
+.file-view__menu-layer {
+    position: fixed;
+    inset: 0;
+    z-index: var(--rl-z-popover);
+}
+
 .file-view__menu-scrim {
     position: fixed;
     inset: 0;
-    z-index: 38;
+    z-index: var(--rl-z-popover);
 }
 
 .file-view__create-menu {
     position: fixed;
     left: 50%;
-    bottom: 104px;
-    z-index: 39;
+    bottom: 106px;
+    z-index: calc(var(--rl-z-popover) + 1);
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    min-width: 180px;
+    gap: 4px;
+    min-width: 192px;
     padding: 6px;
     border: 1px solid var(--rl-line);
-    border-radius: 14px;
+    border-radius: var(--rl-radius-lg);
     background: var(--rl-surface);
-    box-shadow: 0 20px 44px -24px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--rl-shadow-popover);
     transform: translateX(-50%);
 }
 
 .file-view__create-item {
-    padding: 8px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 44px;
+    padding: 8px 14px;
+    box-sizing: border-box;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--rl-radius-md);
     background: transparent;
     color: var(--rl-ink);
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 0.92rem;
     text-align: left;
     cursor: pointer;
+    transition: background-color var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
-.file-view__create-item:hover {
-    background: var(--rl-surface-raised);
-}
-
+.file-view__create-item:hover,
 .file-view__create-item:focus-visible {
-    outline: 2px solid var(--rl-accent);
-    outline-offset: -2px;
+    background: var(--rl-surface-subtle);
 }
 
 /* ------------------------------------------------- the name of a new folder */
@@ -550,21 +337,24 @@
 .file-view__prompt-layer {
     position: fixed;
     inset: 0;
-    z-index: 50;
+    z-index: var(--rl-z-dialog);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: var(--rl-scrim, rgba(24, 24, 27, 0.32));
+    background: var(--rl-scrim);
 }
 
 .file-view__prompt {
+    position: relative;
+    z-index: 1;
     width: min(400px, 100%);
-    padding: 20px;
+    padding: 24px;
     border: 1px solid var(--rl-line);
-    border-radius: 12px;
+    border-radius: var(--rl-radius-xl);
     background: var(--rl-surface);
     color: var(--rl-ink);
+    box-shadow: var(--rl-shadow-dialog);
 }
 
 .file-view__prompt-title {
@@ -576,16 +366,11 @@
     width: 100%;
     box-sizing: border-box;
     font: inherit;
-    padding: 8px 10px;
+    padding: 10px 12px;
     border: 1px solid var(--rl-line);
-    border-radius: 8px;
+    border-radius: var(--rl-radius-sm);
     background: var(--rl-surface);
     color: var(--rl-ink);
-}
-
-.file-view__prompt-input:focus-visible {
-    outline: 2px solid var(--rl-accent);
-    outline-offset: 1px;
 }
 
 .file-view__prompt-error {
@@ -601,11 +386,16 @@
     margin-top: 16px;
 }
 
+.file-view__prompt-actions button {
+    min-height: 40px;
+}
+
 /* ------------------------------------------------------------ narrow screens */
 
 @media (max-width: 1100px) {
     .file-view__columns {
-        grid-template-columns: 248px minmax(0, 1fr) 64px;
+        grid-template-columns: 228px minmax(0, 1fr) 68px;
+        gap: 18px;
     }
 }
 
@@ -613,30 +403,30 @@
     .file-view--panel {
         height: auto;
         min-height: 0;
+        padding-bottom: 84px;
     }
 
-    /* The left column folds onto the first row. The card and the rail share
-       the next row, and the rail stays a 64px edge beside the card. */
     .file-view__columns {
         grid-template-columns: minmax(0, 1fr) 64px;
+        gap: 14px;
     }
 
     .file-view__left {
         grid-column: 1 / -1;
         grid-row: 1;
+        padding: 4px 2px 0;
     }
 
     .file-view__center {
         grid-column: 1;
         grid-row: 2;
-        /* Tall enough for one card, and no taller, so the card is not
-           centered down into the fixed dock. */
-        height: 400px;
+        height: 420px;
+        min-height: 420px;
     }
 
     .file-view__center > .arc-gallery {
         height: 100%;
-        min-height: 0;
+        min-height: 420px;
     }
 
     .file-view__right {
@@ -652,16 +442,14 @@
         height: 100%;
     }
 
-    /* The card drops below the wheel. It stays absolute so the peek is not clipped. */
-    .file-view__stage {
+    .file-view__stage,
+    .file-view__marks {
         top: var(--file-stage-top, 0px);
         right: 72px;
-        bottom: 88px;
+        bottom: 96px;
         left: 0;
     }
 
-    /* Editing stacks the two panes and takes the hidden wheel out of the flow,
-       so the card and the editor are not split by a blank band. */
     .file-view--editing.file-view--panel {
         min-height: calc(100dvh - 48px);
     }
@@ -697,263 +485,9 @@
 }
 
 @media (max-width: 720px) {
-    /* Search and the theme switch sit on the first row. The level name and
-       its breadcrumb take the full width of the second row. */
-    .file-view__topbar {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        align-items: center;
-        column-gap: 16px;
-        row-gap: 8px;
-    }
-
-    .file-view__search {
-        grid-column: 1;
-        grid-row: 1;
-    }
-
-    .file-view__theme {
-        grid-column: 3;
-        grid-row: 1;
-    }
-
-    .file-view__identity {
+    .file-view__filterbar {
         grid-column: 1 / -1;
         grid-row: 2;
-    }
-
-    .file-view__name,
-    .file-view__name-input {
-        font-size: 26px;
-    }
-
-    /* Shorter than the wheel's own 360px, so the dial sits above the dock. */
-    .file-view .card-wheel {
-        flex: none;
-        height: 200px;
-        max-height: 200px;
-    }
-
-}
-
-/* The motion is a comfort, never a requirement. */
-@media (prefers-reduced-motion: reduce) {
-    .file-view__search,
-    .file-view__theme-knob,
-    .file-view__folder-button,
-    .file-view__folder-delete,
-    .file-view__mastery-button {
-        transition: none;
-    }
-}
-
-
-/* -------------------------------------------------------------------------
-   Moss prototype: ordinary view
-   ------------------------------------------------------------------------- */
-.file-view--panel {
-    min-height: calc(100dvh - 48px);
-    height: auto;
-    gap: 24px;
-    padding-bottom: 92px;
-}
-
-.file-view__topbar {
-    align-items: flex-start;
-    gap: 20px;
-}
-
-.file-view__search {
-    height: 40px;
-    padding: 0 15px;
-    border-color: var(--rl-line);
-    border-radius: var(--rl-radius-md);
-    background: var(--rl-surface);
-    color: var(--rl-brand);
-    box-shadow: 0 1px 1px rgba(24, 53, 46, 0.03);
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.file-view__search:hover {
-    border-color: var(--rl-line-strong);
-    background: var(--rl-surface-subtle);
-    color: var(--rl-brand-hover);
-    transform: translateY(-1px);
-}
-
-.file-view__name,
-.file-view__name-input {
-    font-family: var(--rl-font-sans);
-    letter-spacing: -0.035em;
-}
-
-.file-view__name {
-    padding-left: 14px;
-    border-left: 3px solid var(--rl-brand);
-    font-size: clamp(28px, 3vw, 40px);
-    line-height: 1.04;
-    color: var(--rl-brand);
-}
-
-.file-view__meta {
-    gap: 10px;
-    margin-top: 10px;
-    font-size: 0.78rem;
-    letter-spacing: 0.01em;
-}
-
-.file-view__crumb-link {
-    color: var(--rl-ink-soft);
-    text-decoration: none;
-    transition: color 160ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.file-view__crumb-link:hover,
-.file-view__crumb-current {
-    color: var(--rl-brand);
-}
-
-.file-view__counts {
-    padding: 4px 9px;
-    border: 1px solid var(--rl-line);
-    border-radius: 999px;
-    background: var(--rl-surface-subtle);
-    color: var(--rl-ink-soft);
-}
-
-.file-view__theme {
-    width: 54px;
-    height: 30px;
-    border-color: var(--rl-line);
-    background: var(--rl-surface);
-    box-shadow: 0 1px 1px rgba(24, 53, 46, 0.04);
-}
-
-.file-view__theme-knob {
-    background: var(--rl-brand);
-}
-
-.file-view__columns {
-    grid-template-columns: 256px minmax(0, 1fr) 76px;
-    gap: 24px;
-}
-
-.file-view__left {
-    gap: 20px;
-    padding-top: 4px;
-}
-
-.file-view__folder-row {
-    gap: 6px;
-}
-
-.file-view__folder-button {
-    min-height: 42px;
-    padding: 9px 10px;
-    border-radius: var(--rl-radius-md);
-    color: var(--rl-ink-soft);
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.file-view__folder-button:hover {
-    background: var(--rl-surface);
-    color: var(--rl-brand);
-    transform: translateX(2px);
-}
-
-.file-view__folder-delete {
-    border-radius: var(--rl-radius-sm);
-}
-
-.file-view__center {
-    min-height: 500px;
-}
-
-.file-view__center > .arc-gallery {
-    min-height: 500px;
-}
-
-.file-view__mastery-button {
-    min-height: 40px;
-    padding: 9px 16px;
-    border-color: var(--rl-line);
-    border-radius: var(--rl-radius-md);
-    background: var(--rl-surface);
-    font-weight: 600;
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.file-view__mastery-button:hover {
-    transform: translateY(-1px);
-    border-color: currentColor;
-}
-
-.file-view__button--primary {
-    border-color: var(--rl-brand);
-    border-radius: var(--rl-radius-md);
-    background: var(--rl-brand);
-    color: var(--rl-surface);
-    box-shadow: 0 6px 16px rgba(24, 53, 46, 0.16);
-}
-
-.file-view__create-menu {
-    bottom: 106px;
-    z-index: var(--rl-z-popover);
-    border-color: var(--rl-line);
-    border-radius: var(--rl-radius-lg);
-    box-shadow: var(--rl-shadow-popover);
-}
-
-.file-view__create-item {
-    border-radius: var(--rl-radius-md);
-    color: var(--rl-ink-soft);
-}
-
-.file-view__create-item:hover {
-    background: var(--rl-surface-subtle);
-    color: var(--rl-brand);
-}
-
-.file-view__prompt {
-    padding: 26px;
-}
-
-@media (max-width: 1100px) {
-    .file-view__columns {
-        grid-template-columns: 228px minmax(0, 1fr) 68px;
-        gap: 18px;
-    }
-}
-
-@media (max-width: 900px) {
-    .file-view--panel {
-        min-height: 0;
-        padding-bottom: 84px;
-    }
-
-    .file-view__columns {
-        gap: 14px;
-    }
-
-    .file-view__left {
-        padding: 4px 2px 0;
-    }
-
-    .file-view__center,
-    .file-view__center > .arc-gallery {
-        min-height: 420px;
-    }
-}
-
-@media (max-width: 720px) {
-    .file-view__topbar {
-        column-gap: 12px;
-        row-gap: 12px;
-    }
-
-    .file-view__name,
-    .file-view__name-input {
-        font-size: clamp(26px, 8vw, 34px);
     }
 
     .file-view__columns {
@@ -963,116 +497,35 @@
     .file-view__center,
     .file-view__center > .arc-gallery {
         min-height: 380px;
+        height: 380px;
     }
 
     .file-view__right .favorites-rail {
         width: 58px;
     }
+
+    .file-view .card-wheel {
+        flex: none;
+        height: 200px;
+        max-height: 200px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .file-view__search,
-    .file-view__folder-button,
-    .file-view__mastery-button {
+    .file-view__stage,
+    .file-view__left,
+    .file-view__right,
+    .file-view__center,
+    .file-view__button {
         transition: none;
     }
-}
 
-
-/* Moss refinement: every ordinary-view control shares one alignment rhythm. */
-.file-view__topbar {
-    align-items: flex-start;
-}
-
-.file-view__search,
-.file-view__theme {
-    height: 40px;
-    min-height: 40px;
-    box-sizing: border-box;
-    align-self: flex-start;
-}
-
-.file-view__theme {
-    width: 58px;
-    border-radius: 999px;
-}
-
-.file-view__theme-knob {
-    top: 7px;
-    left: 7px;
-    width: 24px;
-    height: 24px;
-}
-
-.file-view__theme[data-dark='true'] .file-view__theme-knob {
-    transform: translateX(20px);
-}
-
-.file-view__folder-button,
-.file-view__folder-input,
-.file-view__folder-delete {
-    min-height: 42px;
-    height: 42px;
-    box-sizing: border-box;
-}
-
-.file-view__folder-delete {
-    width: 42px;
-}
-
-.file-view__mastery {
-    align-items: stretch;
-    gap: 8px;
-}
-
-.file-view__mastery-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 112px;
-    min-height: 40px;
-    line-height: 1;
-    white-space: nowrap;
-}
-
-.file-view__mastery-button--unmastered {
-    min-width: 132px;
-}
-
-/* The left folder rail is a navigation surface, not a visual scrollbar. */
-.file-view__left {
-    scrollbar-width: none;
-}
-
-.file-view__left::-webkit-scrollbar {
-    width: 0;
-    height: 0;
-}
-
-.file-view__left::-webkit-scrollbar-thumb,
-.file-view__left::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.file-view__button--primary,
-.file-view__create-item,
-.file-view__prompt-actions button {
-    min-height: 40px;
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-@media (max-width: 720px) {
-    .file-view__search,
-    .file-view__theme {
-        height: 40px;
-        min-height: 40px;
+    .file-view__button:active {
+        transform: none;
     }
 
-    .file-view__mastery-button {
-        min-width: 0;
-        flex: 1 1 0;
+    .file-view__editor,
+    .file-view__editor--leave {
+        animation: none;
     }
 }

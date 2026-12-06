@@ -19,19 +19,59 @@ function statusFromSqlstate(sqlstate) {
 }
 
 export function readApiError(error) {
+    const sqlstate = error && typeof error.code === 'string' ? error.code : ''
+    if (sqlstate === '') {
+        return {
+            status: 0,
+            code: 'NETWORK',
+            message: 'The server could not be reached.',
+        }
+    }
     const raw = (error && error.message) || 'The request failed.'
     const cut = raw.indexOf(': ')
     const code = cut > 0 ? raw.slice(0, cut) : 'REQUEST_FAILED'
     const message = cut > 0 ? raw.slice(cut + 2) : raw
     return {
-        status: statusFromSqlstate(error && error.code),
+        status: statusFromSqlstate(sqlstate),
         code,
         message,
     }
 }
 
+// The sentence of a failed call. The API reports the reason. The fallback is
+// used when there is none.
+export function errorText(error, fallback = 'Something went wrong.') {
+    if (!error) {
+        return fallback
+    }
+    if (typeof error === 'string') {
+        return error
+    }
+    if (typeof error.message === 'string' && error.message !== '') {
+        return error.message
+    }
+    if (typeof error.error === 'string' && error.error !== '') {
+        return error.error
+    }
+    return fallback
+}
+
 export async function callApi(name, params = {}) {
-    const { data, error } = await supabase.rpc(name, params)
+    let data
+    let error
+    try {
+        const response = await supabase.rpc(name, params)
+        data = response.data
+        error = response.error
+    } catch (caught) {
+        return {
+            error: {
+                status: 0,
+                code: 'NETWORK',
+                message: 'The server could not be reached.',
+            },
+        }
+    }
 
     if (error) {
         const details = readApiError(error)

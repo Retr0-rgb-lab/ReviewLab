@@ -25,7 +25,6 @@ const stubPlugin = {
         build.onResolve({ filter: /supabase\.js$/ }, () => ({ path: join(stubs, 'supabase.js') }))
         build.onResolve({ filter: /^@hugeicons\/react$/ }, () => ({ path: join(stubs, 'hugeicons.js') }))
         build.onResolve({ filter: /^@hugeicons\// }, () => ({ path: 'icons', namespace: 'reviewlab-icons' }))
-        build.onResolve({ filter: /^@astryxdesign\/core\// }, () => ({ path: join(stubs, 'astryx.js') }))
         build.onResolve({ filter: /^motion\/react$/ }, () => ({ path: join(stubs, 'motion.js') }))
     },
 }
@@ -62,6 +61,9 @@ await build({
     target: 'node20',
     loader: { '.css': 'empty' },
     plugins: [stubPlugin, iconPlugin],
+    define: {
+        __SOURCE_DIR__: JSON.stringify(resolve(here, '..')),
+    },
     logLevel: 'error',
 })
 

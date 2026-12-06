@@ -1,17 +1,21 @@
 // Search layer: a palette in the middle of the screen above the current view.
-// The palette has no address of its own, so it is closed again after a reload.
-//
-// The rules of the search, that is the matching, the grouping by the day of
-// the last change, the path of a result and the movement of the selection,
-// live in searchActions.js. This file only draws them.
+// Highlights matched terms in names and body snippets, and keeps focus on the
+// combobox input while aria-activedescendant tracks the active row.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, Folder01Icon, Note01Icon, Search01Icon } from '@hugeicons/core-free-icons'
-import { groupSearchResults, moveSelection, pathLabel } from '../views/searchActions.js'
+import {
+    bodySnippet,
+    flattenSearchGroups,
+    groupSearchResults,
+    highlightParts,
+    moveSelection,
+    pathLabel,
+} from '../views/searchActions.js'
+import Overlay from './Overlay.jsx'
 import './SearchPalette.css'
 
-// The visible name of a row: a folder shows its name, a card shows its title.
 export function rowName(item) {
     if (!item) {
         return ''
@@ -25,7 +29,6 @@ export function rowName(item) {
     return item.title ?? item.name ?? ''
 }
 
-// The path of a row, from the outermost folder down to its parent folder.
 export function rowPath(item) {
     if (!item) {
         return ''
@@ -41,14 +44,23 @@ export function rowPath(item) {
     }
 }
 
-// The icon only tells the type apart.
 export function rowIcon(item) {
     return item?.kind === 'folder' ? Folder01Icon : Note01Icon
+}
+
+function HighlightedText({ text, query }) {
+    const parts = highlightParts(text, query)
+    return parts.map((part, idx) => (part.match ? (
+        <mark className="search-layer__mark" key={idx}>{part.text}</mark>
+    ) : (
+        <span key={idx}>{part.text}</span>
+    )))
 }
 
 export default function SearchPalette({
     open = false,
     rows = [],
+    containerRef = null,
     onQueryChange,
     onConfirm,
     onClose,
@@ -56,15 +68,12 @@ export default function SearchPalette({
     const [query, setQuery] = useState('')
     const [selectedIndex, setSelectedIndex] = useState(0)
     const inputRef = useRef(null)
-    const panelRef = useRef(null)
 
-    // The matching and the grouping are the rules of the search layer.
     const groups = useMemo(
         () => groupSearchResults(rows, query, new Date()),
         [rows, query],
     )
 
-    // The rows keep the order of the groups, and empty groups are left out.
     const rendered = useMemo(() => {
         const out = []
         let index = 0
@@ -83,7 +92,6 @@ export default function SearchPalette({
 
     const rowCount = rendered.reduce((sum, group) => sum + group.rows.length, 0)
 
-    // Opening starts with an empty query and the first row selected.
     useEffect(() => {
         if (!open) {
             return
@@ -93,25 +101,8 @@ export default function SearchPalette({
         onQueryChange?.('')
     }, [open, onQueryChange])
 
-    // The input has the focus as soon as the palette opens.
     useEffect(() => {
-        if (!open) {
-            return
-        }
-        const node = inputRef.current
-        if (node) {
-            node.focus()
-            node.select()
-        }
-    }, [open])
-
-    // Keep the selected row inside the visible part of the list.
-    useEffect(() => {
-        const panel = panelRef.current
-        if (!panel) {
-            return
-        }
-        const row = panel.querySelector('.search-layer__row--selected')
+        const row = document.querySelector('.search-layer__row--selected')
         if (row && typeof row.scrollIntoView === 'function') {
             row.scrollIntoView({ block: 'nearest' })
         }
@@ -128,13 +119,12 @@ export default function SearchPalette({
     }
 
     function confirm() {
-        const row = rendered
-            .flatMap((group) => group.rows)
-            .find((entry) => entry.index === selectedIndex)
-        if (!row) {
+        const items = flattenSearchGroups(groups)
+        const item = items[selectedIndex]
+        if (!item) {
             return
         }
-        onConfirm?.(row.item)
+        onConfirm?.(item)
     }
 
     function onKeyDown(event) {
@@ -154,64 +144,64 @@ export default function SearchPalette({
             event.preventDefault()
             event.stopPropagation()
             confirm()
-            return
         }
-        if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            onClose?.()
-        }
-    }
-
-    if (!open) {
-        return null
     }
 
     return (
-        <div className="search-layer" onClick={() => onClose?.()}>
-            <div
-                ref={panelRef}
-                className="search-layer__panel"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Search"
-                onClick={(event) => event.stopPropagation()}
-                onMouseDown={(event) => event.stopPropagation()}
-                onKeyDown={onKeyDown}
-            >
-                <div className="search-layer__bar">
-                    <HugeiconsIcon icon={Search01Icon} size={18} color="currentColor" aria-hidden="true" />
-                    <input
-                        ref={inputRef}
-                        className="search-layer__input"
-                        type="text"
-                        aria-label="Search folders and cards"
-                        placeholder="Search folders and cards"
-                        value={query}
-                        onChange={(event) => changeQuery(event.target.value)}
-                    />
-                    <button
-                        type="button"
-                        className="search-layer__close"
-                        aria-label="Close search"
-                        onClick={() => onClose?.()}
-                    >
-                        <HugeiconsIcon icon={Cancel01Icon} size={16} color="currentColor" aria-hidden="true" />
-                    </button>
-                </div>
+        <Overlay
+            active={open}
+            id="search"
+            layerClassName="search-layer"
+            panelClassName="search-layer__panel"
+            label="Search"
+            initialFocus="[data-overlay-initial-focus]"
+            inertContainer={containerRef}
+            onDismiss={onClose}
+            onKeyDown={onKeyDown}
+        >
+            <div className="search-layer__bar">
+                <HugeiconsIcon icon={Search01Icon} size={18} color="currentColor" aria-hidden="true" />
+                <input
+                    ref={inputRef}
+                    className="search-layer__input"
+                    type="text"
+                    role="combobox"
+                    aria-expanded="true"
+                    aria-controls="search-results"
+                    aria-activedescendant={rowCount ? `search-row-${selectedIndex}` : undefined}
+                    aria-label="Search folders and cards"
+                    placeholder="Search folders and cards"
+                    data-overlay-initial-focus
+                    value={query}
+                    onChange={(event) => changeQuery(event.target.value)}
+                />
+                <button
+                    type="button"
+                    className="search-layer__close"
+                    aria-label="Close search"
+                    onClick={() => onClose?.()}
+                >
+                    <HugeiconsIcon icon={Cancel01Icon} size={16} color="currentColor" aria-hidden="true" />
+                </button>
+            </div>
 
-                {rowCount === 0 ? (
-                    <p className="search-layer__empty">No results</p>
-                ) : (
-                    <ul className="search-layer__groups">
-                        {rendered.map((group) => (
-                            <li className="search-layer__group" key={group.label}>
-                                <p className="search-layer__group-label">{group.label}</p>
-                                <ul className="search-layer__rows">
-                                    {group.rows.map((row) => (
-                                        <li key={`${row.item.kind}-${row.item.id}`}>
+            {rowCount === 0 ? (
+                <p className="search-layer__empty">No results</p>
+            ) : (
+                <ul className="search-layer__groups" id="search-results" role="listbox" aria-label="Search results">
+                    {rendered.map((group) => (
+                        <li className="search-layer__group" key={group.label} role="group" aria-label={group.label}>
+                            <p className="search-layer__group-label">{group.label}</p>
+                            <ul className="search-layer__rows" role="presentation">
+                                {group.rows.map((row) => {
+                                    const snippet = row.item.kind === 'card' ? bodySnippet(row.item.body, query) : ''
+                                    return (
+                                        <li key={`${row.item.kind}-${row.item.id}`} role="presentation">
                                             <button
                                                 type="button"
+                                                role="option"
+                                                tabIndex={-1}
+                                                id={`search-row-${row.index}`}
                                                 className={`search-layer__row${row.index === selectedIndex ? ' search-layer__row--selected' : ''}`}
                                                 aria-selected={row.index === selectedIndex}
                                                 onClick={() => {
@@ -219,25 +209,34 @@ export default function SearchPalette({
                                                     onConfirm?.(row.item)
                                                 }}
                                             >
-                                                <HugeiconsIcon
-                                                    icon={rowIcon(row.item)}
-                                                    size={18}
-                                                    color="currentColor"
-                                                    aria-hidden="true"
-                                                />
-                                                <span className="search-layer__name">{rowName(row.item)}</span>
-                                                {rowPath(row.item) ? (
-                                                    <span className="search-layer__path">{rowPath(row.item)}</span>
+                                                <div className="search-layer__row-main">
+                                                    <HugeiconsIcon
+                                                        icon={rowIcon(row.item)}
+                                                        size={18}
+                                                        color="currentColor"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span className="search-layer__name">
+                                                        <HighlightedText text={rowName(row.item)} query={query} />
+                                                    </span>
+                                                    {rowPath(row.item) ? (
+                                                        <span className="search-layer__path">{rowPath(row.item)}</span>
+                                                    ) : null}
+                                                </div>
+                                                {snippet ? (
+                                                    <span className="search-layer__snippet">
+                                                        <HighlightedText text={snippet} query={query} />
+                                                    </span>
                                                 ) : null}
                                             </button>
                                         </li>
-                                    ))}
-                                </ul>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
-        </div>
+                                    )
+                                })}
+                            </ul>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Overlay>
     )
 }

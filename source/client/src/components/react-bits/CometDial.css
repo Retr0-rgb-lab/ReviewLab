@@ -39,9 +39,28 @@
 
 .comet-dial__track,
 .comet-dial__lit,
+.comet-dial__wall,
+.comet-dial__lit-wall,
+.comet-dial__sheen,
 .comet-dial__comet path {
   fill: none;
   stroke-linecap: round;
+}
+
+/* The wall is the thickness of the bar. The sheen is the light on its top edge. */
+.comet-dial__wall {
+  stroke: color-mix(in srgb, var(--cd-ink) 42%, black);
+  opacity: 0.42;
+}
+
+.comet-dial__lit-wall {
+  stroke: color-mix(in srgb, var(--cd-accent) 58%, black);
+}
+
+.comet-dial__sheen {
+  stroke: #fffdf8;
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .comet-dial__track {
@@ -52,6 +71,10 @@
 .comet-dial__lit {
   stroke: var(--cd-accent);
   opacity: 0.7;
+}
+
+.comet-dial__figure {
+  font-variant-numeric: tabular-nums;
 }
 
 .comet-dial__comet path {
@@ -111,4 +134,16 @@
 .comet-dial[data-readonly] .comet-dial__ring {
   cursor: pointer;
   touch-action: auto;
+}
+
+.comet-dial[data-readonly] .comet-dial__head {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comet-dial,
+  .comet-dial * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

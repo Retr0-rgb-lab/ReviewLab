@@ -3,34 +3,43 @@
 //
 // Every read goes through levelActions.js, every write through fileActions.js.
 //
-// There are three views and three kinds of address:
-//   /folder/:folderId/:itemId  the file view, with one card in the middle
-//   /zen/:folderId/:itemId     the zen mode, one card on the whole screen
-//   /stats/:folderId           the numbers of one level
+// There are three views. The address patterns live in views/routes.js.
 // The theme switch belongs to the top bar of every view, so the application
 // hands the switch to the views instead of drawing it in a sidebar.
 
-import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
     BrowserRouter,
     Navigate,
     Route,
     Routes,
-    useMatch,
+    useLocation,
     useNavigate,
     useParams,
 } from 'react-router-dom'
 
 import AppShell, { shellOverlay } from './components/AppShell.jsx'
+import Overlay from './components/Overlay.jsx'
 import SearchPalette from './components/SearchPalette.jsx'
-import { Theme } from '@astryxdesign/core/theme'
-import { neutralTheme } from '@astryxdesign/theme-neutral/built'
-import FileView, { errorText } from './views/FileView.jsx'
+import { isOverlayOpen } from './overlayStack.js'
+import FileView from './views/FileView.jsx'
+import { errorText } from './views/treeHelpers.js'
 import ZenView from './views/ZenView.jsx'
 import StatsView from './views/StatsView.jsx'
-import { createCard, deleteCard, deleteFolder, removalConfirmText } from './views/fileActions.js'
-import { fetchDeleteImpact, fetchLevel, fetchRootFolder, fetchTree } from './views/levelActions.js'
-import { isSearchShortcut, openSearchResult } from './views/searchActions.js'
+import { deleteCard, deleteFolder, removalConfirmText } from './views/fileActions.js'
+import { fetchDeleteImpact } from './views/levelActions.js'
+import { getRoot, loadLevel, loadRoot, loadTree, setReporter, subscribe, useTree } from './dataStore.js'
+import {
+    FOLDER_ITEM_PATTERN,
+    FOLDER_PATTERN,
+    STATS_PATTERN,
+    ZEN_ITEM_PATTERN,
+    ZEN_PATTERN,
+    folderPath,
+    parseFolderId,
+    zenPath,
+} from './views/routes.js'
+import { isSearchShortcut, openSearchResult, searchRows } from './views/searchActions.js'
 import { runPendingCommit } from './pendingCommit.js'
 
 const THEME_STORAGE_KEY = 'reviewlab.theme'
@@ -70,46 +79,8 @@ function storeTheme(theme) {
     }
 }
 
-// The rows of the whole tree. A folder is matched by its name, a card by its
-// title and its body. Every row carries the folders above it, so a result can
-// show the path from the outermost folder down to its parent.
-function searchRows(tree) {
-    const folders = (tree && tree.folders) || []
-    const cards = (tree && tree.cards) || []
-    const byId = new Map(folders.map((folder) => [folder.id, folder]))
-
-    const chainAbove = (folderId) => {
-        const chain = []
-        let parentId = folderId
-        while (parentId) {
-            const parent = byId.get(parentId)
-            if (!parent) {
-                break
-            }
-            chain.unshift(parent)
-            parentId = parent.parent_id
-        }
-        return chain
-    }
-
-    return [
-        ...folders.map((row) => ({ ...row, kind: 'folder', ancestors: chainAbove(row.parent_id) })),
-        ...cards.map((row) => ({
-            ...row,
-            kind: 'card',
-            ancestors: chainAbove(row.folder_id),
-        })),
-    ]
-}
-
-function defaultRemovalText(folderCount, cardCount) {
-    return `This removes ${folderCount} folders and ${cardCount} cards. The item you picked counts as one of them.`
-}
-
-// The sentence of the delete confirmation. It always states the real counts.
 function removalSentence(folderCount, cardCount, kind) {
-    const sentence = removalConfirmText(folderCount, cardCount, kind)
-    return sentence || defaultRemovalText(folderCount, cardCount)
+    return removalConfirmText(folderCount, cardCount, kind)
 }
 
 // The root of the tree. The application opens on the oldest card of the root
@@ -121,24 +92,11 @@ function RootRoute() {
         let cancelled = false
 
         async function load() {
-            let result = null
-            try {
-                result = await fetchRootFolder()
-            } catch (caught) {
-                if (!cancelled) {
-                    setState({
-                        status: 'empty',
-                        root: null,
-                        firstCardId: null,
-                        message: caught && caught.message ? caught.message : '',
-                    })
-                }
-                return
-            }
+            const result = await loadRoot()
             if (cancelled) {
                 return
             }
-            if (!result || result.error) {
+            if (!result || result.status !== 'ready' || !result.folder) {
                 setState({
                     status: 'empty',
                     root: null,
@@ -147,23 +105,13 @@ function RootRoute() {
                 })
                 return
             }
-
-            // The cards of a level come back in the order of their creation,
-            // so the first card of the level is the oldest one.
-            let firstCardId = null
-            try {
-                const level = await fetchLevel(result.id)
-                const cards = (level && level.cards) || []
-                firstCardId = cards.length > 0 ? cards[0].id : null
-            } catch (caught) {
-                // A level that cannot be read still opens, the file view shows
-                // the reason itself.
-                firstCardId = null
-            }
+            const level = await loadLevel(result.folder.id)
             if (cancelled) {
                 return
             }
-            setState({ status: 'ready', root: result, firstCardId, message: '' })
+            const cards = (level && level.cards) || []
+            const firstCardId = cards.length > 0 ? cards[0].id : null
+            setState({ status: 'ready', root: result.folder, firstCardId, message: '' })
         }
 
         load()
@@ -173,7 +121,15 @@ function RootRoute() {
     }, [])
 
     if (state.status === 'loading') {
-        return <p className="state__message">Loading the tree…</p>
+        return (
+            <div className="state state--skeleton" role="status">
+                <div className="state__skeleton-card" aria-hidden="true">
+                    <span className="state__skeleton-line" />
+                    <span className="state__skeleton-line state__skeleton-line--short" />
+                </div>
+                <span className="visually-hidden">Loading the tree…</span>
+            </div>
+        )
     }
     if (state.status === 'empty') {
         return (
@@ -187,8 +143,8 @@ function RootRoute() {
     }
 
     const target = state.firstCardId
-        ? `/folder/${state.root.id}/${state.firstCardId}`
-        : `/folder/${state.root.id}`
+        ? folderPath(state.root.id, state.firstCardId)
+        : folderPath(state.root.id)
     return <Navigate to={target} replace />
 }
 
@@ -201,13 +157,8 @@ function FileRoute(props) {
             folderId={folderId}
             itemId={itemId}
             theme={props.theme}
-            dataVersion={props.dataVersion}
             onOpenSearch={props.onOpenSearch}
             onRequestDelete={props.onRequestDelete}
-            onError={props.onError}
-            onClearError={props.onClearError}
-            onDataChanged={props.onDataChanged}
-            onLevelReady={props.onLevelReady}
             onToggleTheme={props.onToggleTheme}
         />
     )
@@ -222,78 +173,18 @@ function ZenRoute(props) {
             folderId={folderId}
             itemId={itemId}
             theme={props.theme}
-            dataVersion={props.dataVersion}
             onOpenSearch={props.onOpenSearch}
             onToggleTheme={props.onToggleTheme}
-            onDataChanged={props.onDataChanged}
-            onError={props.onError}
-            onClearError={props.onClearError}
-            onLevelReady={props.onLevelReady}
         />
     )
 }
 
 function StatsRoute(props) {
     const { folderId } = useParams()
-    const [state, setState] = useState({ status: 'loading', message: '' })
-    const loadedKey = useRef(null)
-
-    useEffect(() => {
-        let cancelled = false
-        const silent = loadedKey.current === folderId
-        loadedKey.current = folderId
-        if (!silent) {
-            setState({ status: 'loading', message: '' })
-        }
-
-        fetchLevel(folderId)
-            .then((level) => {
-                if (cancelled) {
-                    return
-                }
-                if (!level || level.error) {
-                    setState({
-                        status: 'error',
-                        message: errorText(level && level.error, 'This level could not be loaded.'),
-                    })
-                    return
-                }
-                setState({ status: 'ready', level })
-                props.onLevelReady(folderId, true)
-            })
-            .catch((caught) => {
-                if (cancelled) {
-                    return
-                }
-                setState({
-                    status: 'error',
-                    message: caught && caught.message ? caught.message : 'This level could not be loaded.',
-                })
-            })
-
-        return () => {
-            cancelled = true
-        }
-    }, [folderId, props.dataVersion])
-
-    if (state.status === 'loading') {
-        return <p className="state__message">Loading the numbers…</p>
-    }
-    if (state.status === 'error') {
-        return (
-            <div className="state state--error">
-                <p className="state__title">The numbers could not be read.</p>
-                <p className="state__text">{state.message}</p>
-            </div>
-        )
-    }
-
     return (
         <StatsView
-            folder={state.level.folder}
-            cards={state.level.cards || []}
+            folderId={folderId}
             theme={props.theme}
-            dataVersion={props.dataVersion}
             onOpenSearch={props.onOpenSearch}
             onToggleTheme={props.onToggleTheme}
         />
@@ -304,56 +195,41 @@ function ReviewLab() {
     const navigate = useNavigate()
     const [theme, setTheme] = useState(readStoredTheme)
     const [error, setError] = useState('')
-    const [tree, setTree] = useState({ folders: [], cards: [] })
-    const [dataVersion, setDataVersion] = useState(0)
+    const tree = useTree()
+    const rootSnap = useSyncExternalStore(subscribe, getRoot, getRoot)
     const [searchOpen, setSearchOpen] = useState(false)
     const [query, setQuery] = useState('')
     const [pendingDelete, setPendingDelete] = useState(null)
-    const [readyFolders, setReadyFolders] = useState({})
+    const [offline, setOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false))
+    const appRootRef = useRef(null)
+    const shellRef = useRef(null)
 
     // The folder of the current address, whatever view is on the screen.
-    const folderItemMatch = useMatch('/folder/:folderId/:itemId')
-    const folderMatch = useMatch('/folder/:folderId')
-    const zenItemMatch = useMatch('/zen/:folderId/:itemId')
-    const zenMatch = useMatch('/zen/:folderId')
-    const statsMatch = useMatch('/stats/:folderId')
-    const currentFolderId = (folderItemMatch && folderItemMatch.params.folderId)
-        || (folderMatch && folderMatch.params.folderId)
-        || (zenItemMatch && zenItemMatch.params.folderId)
-        || (zenMatch && zenMatch.params.folderId)
-        || (statsMatch && statsMatch.params.folderId)
-        || null
+    const location = useLocation()
+    const currentFolderId = parseFolderId(location.pathname)
 
     useEffect(() => {
         storeTheme(theme)
     }, [theme])
 
-    // The tree feeds the search. It is read again after a write so that the
-    // results show the current state.
     useEffect(() => {
-        let cancelled = false
-        fetchTree()
-            .then((result) => {
-                if (cancelled) {
-                    return
-                }
-                if (!result || result.error) {
-                    setError(errorText(result && result.error, 'The tree could not be read.'))
-                    return
-                }
-                setTree({ folders: result.folders || [], cards: result.cards || [] })
-            })
-            .catch((caught) => {
-                if (!cancelled) {
-                    setError(caught && caught.message ? caught.message : 'The tree could not be read.')
-                }
-            })
+        setReporter(setError)
+        loadRoot()
+    }, [])
+
+    useEffect(() => {
+        const goOnline = () => setOffline(false)
+        const goOffline = () => setOffline(true)
+        window.addEventListener('online', goOnline)
+        window.addEventListener('offline', goOffline)
         return () => {
-            cancelled = true
+            window.removeEventListener('online', goOnline)
+            window.removeEventListener('offline', goOffline)
         }
-    }, [dataVersion])
+    }, [])
 
     const openSearch = useCallback(() => {
+        loadTree()
         setSearchOpen(true)
         setQuery('')
     }, [])
@@ -366,10 +242,6 @@ function ReviewLab() {
         setPendingDelete(null)
     }, [])
 
-    const onDataChanged = useCallback(() => {
-        setDataVersion((version) => version + 1)
-    }, [])
-
     const clearError = useCallback(() => {
         setError('')
     }, [])
@@ -377,23 +249,6 @@ function ReviewLab() {
     // The theme switch of the top bar of the three views.
     const toggleTheme = useCallback(() => {
         setTheme((current) => (current === 'Dark' ? 'White' : 'Dark'))
-    }, [])
-
-    const onLevelReady = useCallback((folderId, ready) => {
-        setReadyFolders((previous) => {
-            if (ready) {
-                if (previous[folderId]) {
-                    return previous
-                }
-                return { ...previous, [folderId]: true }
-            }
-            if (!previous[folderId]) {
-                return previous
-            }
-            const next = { ...previous }
-            delete next[folderId]
-            return next
-        })
     }, [])
 
     // The shortcut and the escape key belong to the whole application. While
@@ -405,6 +260,9 @@ function ReviewLab() {
                 event.preventDefault()
                 if (searchOpen) {
                     closeSearch()
+                    return
+                }
+                if (isOverlayOpen()) {
                     return
                 }
                 // The specification: a change that is being edited is saved
@@ -447,19 +305,15 @@ function ReviewLab() {
             return
         }
         if (target.target === 'folder') {
-            navigate(`/folder/${target.folderId}`)
+            navigate(folderPath(target.folderId))
             return
         }
-        navigate(`/zen/${target.folderId}/${target.cardId}`)
+        navigate(zenPath(target.folderId, target.cardId))
     }, [navigate, closeSearch])
 
     // The root folder of the tree. The delete confirmation needs it, so it is
     // found before the callbacks that read it.
-    const rootFolderId = useMemo(() => {
-        const folders = tree.folders || []
-        const root = folders.find((folder) => !folder.parent_id)
-        return root ? root.id : null
-    }, [tree])
+    const rootFolderId = rootSnap.folder ? rootSnap.folder.id : null
 
     // The counts of the confirmation come from the server, so they always
     // match what a delete would really remove.
@@ -500,17 +354,9 @@ function ReviewLab() {
             return
         }
         const { kind, id, isRoot, parentId } = pendingDelete
-        let result = null
-        try {
-            // The root folder is refused by the client as well, so no request
-            // is sent for it.
-            result = kind === 'folder'
-                ? await deleteFolder(id, Boolean(isRoot) || id === rootFolderId)
-                : await deleteCard(id)
-        } catch (caught) {
-            setError(caught && caught.message ? caught.message : 'The item could not be deleted.')
-            return
-        }
+        const result = kind === 'folder'
+            ? await deleteFolder(id, Boolean(isRoot) || id === rootFolderId)
+            : await deleteCard(id)
         if (!result || result.error) {
             setError(errorText(result && result.error, 'The item could not be deleted.'))
             return
@@ -518,43 +364,20 @@ function ReviewLab() {
 
         setPendingDelete(null)
         setError('')
-        setDataVersion((version) => version + 1)
+        const refreshId = kind === 'folder' ? (parentId || currentFolderId) : currentFolderId
+        if (refreshId) {
+            loadLevel(refreshId, { force: true, touchTree: true })
+        }
+        loadTree({ force: true })
         if (kind === 'folder' && id === currentFolderId && parentId) {
-            navigate(`/folder/${parentId}`)
+            navigate(folderPath(parentId))
         }
     }, [pendingDelete, currentFolderId, rootFolderId, navigate])
 
-    // A new card opens in the zen mode, where its title and its body are
-    // written.
-    const createCardInLevel = useCallback(async () => {
-        if (!currentFolderId || !readyFolders[currentFolderId]) {
-            return
-        }
-        let result = null
-        try {
-            result = await createCard(currentFolderId)
-        } catch (caught) {
-            setError(caught && caught.message ? caught.message : 'The card could not be created.')
-            return
-        }
-        if (!result || result.error || !result.card) {
-            setError(errorText(result && result.error, 'The card could not be created.'))
-            return
-        }
-        setError('')
-        setDataVersion((version) => version + 1)
-        navigate(`/zen/${currentFolderId}/${result.card.id}`)
-    }, [currentFolderId, readyFolders, navigate])
-
     const shared = {
         theme,
-        dataVersion,
         onOpenSearch: openSearch,
         onRequestDelete: requestDelete,
-        onError: setError,
-        onClearError: clearError,
-        onDataChanged: onDataChanged,
-        onLevelReady: onLevelReady,
         onToggleTheme: toggleTheme,
     }
 
@@ -562,6 +385,7 @@ function ReviewLab() {
         <SearchPalette
             open={searchOpen}
             rows={rows}
+            containerRef={shellRef}
             onQueryChange={setQuery}
             onConfirm={confirmSearchResult}
             onClose={closeSearch}
@@ -573,59 +397,63 @@ function ReviewLab() {
         children: searchPalette,
     })
 
-    const deleteDialog = pendingDelete ? (
-        <div
-            className="confirm-layer"
-            role="presentation"
-            onClick={(event) => {
-                if (event.target === event.currentTarget) {
-                    cancelDelete()
-                }
-            }}
+    const deleteDialog = (
+        <Overlay
+            active={Boolean(pendingDelete)}
+            id="delete"
+            layerClassName="confirm-layer"
+            panelClassName="confirm-dialog"
+            labelledBy="confirm-dialog-title"
+            initialFocus="[data-overlay-initial-focus]"
+            restoreSelector=".dock__button[aria-label=&quot;Delete&quot;]"
+            inertContainer={appRootRef}
+            onDismiss={cancelDelete}
+            onEscape={cancelDelete}
         >
-            <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
-                <h2 className="confirm-dialog__title" id="confirm-dialog-title">
-                    Delete {pendingDelete.kind === 'folder' ? 'folder' : 'card'}
-                    {pendingDelete.label ? ` “${pendingDelete.label}”` : ''}?
-                </h2>
-                <p className="confirm-dialog__text">{pendingDelete.text}</p>
-                <div className="confirm-dialog__actions">
-                    <button type="button" className="confirm-dialog__button" onClick={cancelDelete} autoFocus>
-                        Cancel
-                    </button>
-                    <button type="button" className="confirm-dialog__button confirm-dialog__button--danger" onClick={confirmDelete}>
-                        Delete
-                    </button>
-                </div>
+            <h2 className="confirm-dialog__title" id="confirm-dialog-title">
+                Delete {pendingDelete && pendingDelete.kind === 'folder' ? 'folder' : 'card'}
+                {pendingDelete && pendingDelete.label ? ` “${pendingDelete.label}”` : ''}?
+            </h2>
+            <p className="confirm-dialog__text">{pendingDelete ? pendingDelete.text : ''}</p>
+            <div className="confirm-dialog__actions">
+                <button type="button" className="confirm-dialog__button" data-overlay-initial-focus onClick={cancelDelete}>
+                    Cancel
+                </button>
+                <button type="button" className="confirm-dialog__button confirm-dialog__button--danger" onClick={confirmDelete}>
+                    Delete
+                </button>
             </div>
-        </div>
-    ) : null
+        </Overlay>
+    )
 
     return (
-        <Theme theme={neutralTheme} mode={theme === 'Dark' ? 'dark' : 'light'}>
-            <div className={`app-root app-root--${theme === 'Dark' ? 'dark' : 'white'}`} data-theme={theme}>
-                <AppShell overlay={<LayerBoundary>{overlay}</LayerBoundary>}>
-                    {error ? (
-                        <div className="app-error" role="alert">
-                            <span className="app-error__message">{error}</span>
-                            <button type="button" className="app-error__dismiss" onClick={clearError} aria-label="Dismiss the message">
-                                Dismiss
-                            </button>
-                        </div>
-                    ) : null}
-                    <Routes>
-                        <Route path="/" element={<RootRoute />} />
-                        <Route path="/folder/:folderId" element={<FileRoute {...shared} />} />
-                        <Route path="/folder/:folderId/:itemId" element={<FileRoute {...shared} />} />
-                        <Route path="/zen/:folderId" element={<ZenRoute {...shared} />} />
-                        <Route path="/zen/:folderId/:itemId" element={<ZenRoute {...shared} />} />
-                        <Route path="/stats/:folderId" element={<StatsRoute {...shared} />} />
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                </AppShell>
-                {deleteDialog}
-            </div>
-        </Theme>
+        <div className={`app-root app-root--${theme === 'Dark' ? 'dark' : 'white'}`} data-theme={theme} ref={appRootRef}>
+            <AppShell overlay={<LayerBoundary>{overlay}</LayerBoundary>} containerRef={shellRef}>
+                {offline ? (
+                    <div className="app-offline" role="status">
+                        <span>You are offline. Showing cached cards; changes need a connection.</span>
+                    </div>
+                ) : null}
+                {error ? (
+                    <div className="app-error" role="alert">
+                        <span className="app-error__message">{error}</span>
+                        <button type="button" className="app-error__dismiss" onClick={clearError} aria-label="Dismiss the message">
+                            Dismiss
+                        </button>
+                    </div>
+                ) : null}
+                <Routes>
+                    <Route path="/" element={<RootRoute />} />
+                    <Route path={FOLDER_PATTERN} element={<FileRoute {...shared} />} />
+                    <Route path={FOLDER_ITEM_PATTERN} element={<FileRoute {...shared} />} />
+                    <Route path={ZEN_PATTERN} element={<ZenRoute {...shared} />} />
+                    <Route path={ZEN_ITEM_PATTERN} element={<ZenRoute {...shared} />} />
+                    <Route path={STATS_PATTERN} element={<StatsRoute {...shared} />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+            </AppShell>
+            {deleteDialog}
+        </div>
     )
 }
 

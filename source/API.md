@@ -112,19 +112,18 @@ section.
 | # | Method and path | Input | Output | Status |
 |---|---|---|---|---|
 | 1 | `POST /rest/v1/rpc/api_get_root` | none | `{ id, name, parent_id, created_at, updated_at }` | 200, 404 |
-| 2 | `POST /rest/v1/rpc/api_list_level` | `p_folder` uuid | `{ folder, folders[], cards[] }` | 200, 404 |
-| 3 | `POST /rest/v1/rpc/api_get_card` | `p_card` uuid | the card row including `body` | 200, 404 |
-| 4 | `POST /rest/v1/rpc/api_list_tree` | none | `{ folders[], cards[] }` for the whole tree | 200 |
-| 5 | `POST /rest/v1/rpc/api_delete_impact` | `p_folder` uuid | `{ folder_count, card_count }` | 200, 404 |
-| 6 | `POST /rest/v1/rpc/api_create_folder` | `p_parent` uuid, `p_name` text | the new folder row | 200, 400, 404 |
-| 7 | `POST /rest/v1/rpc/api_rename_folder` | `p_id` uuid, `p_name` text | the updated folder row | 200, 400, 404 |
-| 8 | `POST /rest/v1/rpc/api_delete_folder` | `p_id` uuid | `{ deleted: true }` | 200, 403, 404 |
-| 9 | `POST /rest/v1/rpc/api_create_card` | `p_folder` uuid | the new card row | 200, 404 |
-| 10 | `POST /rest/v1/rpc/api_rename_card` | `p_id` uuid, `p_title` text | the updated card row | 200, 400, 404 |
-| 11 | `POST /rest/v1/rpc/api_update_card_body` | `p_id` uuid, `p_body` text | the updated card row | 200, 400, 404 |
-| 12 | `POST /rest/v1/rpc/api_set_mastery` | `p_id` uuid, `p_mastery` text | the updated card row | 200, 400, 404 |
-| 13 | `POST /rest/v1/rpc/api_set_favorite` | `p_id` uuid, `p_favorite` boolean | the updated card row | 200, 400, 404 |
-| 14 | `POST /rest/v1/rpc/api_delete_card` | `p_id` uuid | `{ deleted: true }` | 200, 404 |
+| 2 | `POST /rest/v1/rpc/api_list_level` | `p_folder` uuid | `{ folder, folders[], cards[] }` including each card `body` | 200, 404 |
+| 3 | `POST /rest/v1/rpc/api_list_tree` | none | `{ folders[], cards[] }` for the whole tree | 200 |
+| 4 | `POST /rest/v1/rpc/api_delete_impact` | `p_folder` uuid | `{ folder_count, card_count }` | 200, 404 |
+| 5 | `POST /rest/v1/rpc/api_create_folder` | `p_parent` uuid, `p_name` text | the new folder row | 200, 400, 404 |
+| 6 | `POST /rest/v1/rpc/api_rename_folder` | `p_id` uuid, `p_name` text | the updated folder row | 200, 400, 404 |
+| 7 | `POST /rest/v1/rpc/api_delete_folder` | `p_id` uuid | `{ deleted: true }` | 200, 403, 404 |
+| 8 | `POST /rest/v1/rpc/api_create_card` | `p_folder` uuid | the new card row | 200, 404 |
+| 9 | `POST /rest/v1/rpc/api_rename_card` | `p_id` uuid, `p_title` text | the updated card row | 200, 400, 404 |
+| 10 | `POST /rest/v1/rpc/api_update_card_body` | `p_id` uuid, `p_body` text | the updated card row | 200, 400, 404 |
+| 11 | `POST /rest/v1/rpc/api_set_mastery` | `p_id` uuid, `p_mastery` text | the updated card row | 200, 400, 404 |
+| 12 | `POST /rest/v1/rpc/api_set_favorite` | `p_id` uuid, `p_favorite` boolean | the updated card row | 200, 400, 404 |
+| 13 | `POST /rest/v1/rpc/api_delete_card` | `p_id` uuid | `{ deleted: true }` | 200, 404 |
 
 ### 4.1 Reads
 
@@ -137,7 +136,7 @@ one root, enforced by the partial unique index.
 {
   "folder": { "id": "...", "name": "Integration", "parent_id": "...", "ord": 2, "created_at": "...", "updated_at": "..." },
   "folders": [ { "id": "...", "name": "...", "parent_id": "...", "ord": 3, "created_at": "...", "updated_at": "..." } ],
-  "cards": [ { "id": "...", "title": "...", "folder_id": "...", "mastery": "unmarked", "favorite": false, "ord": 4, "created_at": "...", "updated_at": "..." } ]
+  "cards": [ { "id": "...", "title": "...", "body": "...", "folder_id": "...", "mastery": "unmarked", "favorite": false, "ord": 4, "created_at": "...", "updated_at": "..." } ]
 }
 ```
 
@@ -145,8 +144,8 @@ one root, enforced by the partial unique index.
 so a folder and a card that were written in the same instant can still be put
 in the right order in the one list the file view shows.
 
-`folders` and `cards` are the direct children only. Cards in this response do not
-carry `body`; use `api_get_card` for the card that is being reviewed.
+`folders` and `cards` are the direct children only. Each card includes `body`,
+so opening a level is one request.
 
 ### 4.0 The shape of a card
 
@@ -159,19 +158,14 @@ boolean that says whether the card is a favorite; it is independent of
 | `id` | uuid | yes | yes |
 | `ord` | number | yes | yes |
 | `title` | text | yes | yes |
-| `body` | text | no | yes |
+| `body` | text | yes | yes |
 | `folder_id` | uuid | yes | yes |
 | `mastery` | text | yes | yes |
 | `favorite` | boolean | yes | yes |
 | `created_at` | timestamp | yes | yes |
 | `updated_at` | timestamp | yes | yes |
 
-`api_list_level` is the one that leaves `body` out, because the level list does
-not show the content of a card. Every other function that returns a card
-returns the body as well.
-
-**`api_get_card(p_card)`** returns one card including `body`, used when Focus
-opens a card.
+Every function that returns a card returns `body` as well.
 
 **`api_list_tree()`** returns every folder and every card in the tree. The search
 layer uses it to match and to build the path of each result. Card bodies are
@@ -244,8 +238,12 @@ Fresh database:
 -- in the Supabase SQL editor, run in this order
 \i source/database/schema.sql
 \i source/database/api.sql
+\i source/server/policies.sql
 \i source/database/seed.sql
 ```
+
+`policies.sql` must come after `api.sql`, because its grants name the functions
+that `api.sql` creates.
 
 Existing database that already has the tables from an earlier `schema.sql`:
 run `source/database/api.sql` only. It is idempotent and contains a small
@@ -263,5 +261,5 @@ After applying, the database should answer:
 select count(*) from pg_proc where proname like 'api\_%';
 ```
 
-The number must be 18: the fourteen functions of section 4, the three validation
+The number must be 17: the thirteen functions of section 4, the three validation
 helpers of section 3 and the error helper `api_fail`.

@@ -1,9 +1,5 @@
 /*
- * EditBoard: the white panel beside the card.
- *
- * It fills the half of the screen the parent gives it. The title and the
- * body stack, and the body takes the spare height. The save button stays
- * at the bottom left.
+ * EditBoard: the warm-paper panel beside the card.
  */
 
 .edit-board {
@@ -17,41 +13,57 @@
     min-height: 0;
     padding: 16px 18px 18px;
     overflow: auto;
-    border: 1px solid var(--rl-line, rgba(24, 24, 27, 0.14));
-    border-radius: 16px;
-    background: var(--rl-surface, #ffffff);
-    color: var(--rl-ink, #18181b);
-    box-shadow: inset 0 1px 0 var(--rl-edge-light), var(--rl-shadow, 0 1px 2px rgba(44, 38, 30, 0.14), 0 22px 44px -20px rgba(44, 38, 30, 0.34));
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-lg);
+    background: var(--rl-surface);
+    color: var(--rl-ink);
+    box-shadow: inset 0 1px 0 var(--rl-edge-light), var(--rl-shadow);
 }
 
 .edit-board__bar {
     display: flex;
     flex: 0 0 auto;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     margin-bottom: 4px;
 }
 
+.edit-board__draft-note {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--rl-ink-muted);
+}
+
 .edit-board__close {
+    margin-left: auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
     padding: 0;
+    box-sizing: border-box;
     font: inherit;
-    font-size: 1.25rem;
+    font-size: 1.35rem;
     line-height: 1;
-    color: var(--rl-ink-muted, #6b7280);
+    color: var(--rl-ink-muted);
     background: transparent;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--rl-radius-sm);
     cursor: pointer;
+    transition: transform var(--rl-dur-fast) var(--rl-ease-standard), background-color var(--rl-dur-fast) var(--rl-ease-standard), color var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
 .edit-board__close:hover,
 .edit-board__close:focus-visible {
-    color: var(--rl-ink, #18181b);
-    background: var(--rl-surface-raised, rgba(24, 24, 27, 0.05));
+    color: var(--rl-ink);
+    background: var(--rl-surface-raised);
+}
+
+.edit-board__close:active {
+    transform: scale(0.94);
 }
 
 .edit-board__field {
@@ -72,26 +84,33 @@
     display: block;
     margin-bottom: 6px;
     font-size: 0.78rem;
-    color: var(--rl-ink-muted, #6b7280);
+    color: var(--rl-ink-muted);
 }
 
 .edit-board__tools {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     margin-bottom: 8px;
 }
 
 .edit-board__tool {
-    padding: 4px 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 4px 12px;
+    box-sizing: border-box;
     font: inherit;
-    font-size: 0.82rem;
-    line-height: 1.2;
-    color: var(--rl-ink, #18181b);
-    background: var(--rl-surface-raised, #f6f6f7);
-    border: 1px solid var(--rl-line, rgba(24, 24, 27, 0.14));
+    font-size: 0.84rem;
+    line-height: 1;
+    color: var(--rl-ink);
+    background: var(--rl-surface-raised);
+    border: 1px solid var(--rl-line);
     border-radius: 999px;
     cursor: pointer;
+    transition: transform var(--rl-dur-fast) var(--rl-ease-standard), border-color var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
 .edit-board__tool--bold {
@@ -104,7 +123,11 @@
 
 .edit-board__tool:hover,
 .edit-board__tool:focus-visible {
-    border-color: var(--rl-ink, #18181b);
+    border-color: var(--rl-ink);
+}
+
+.edit-board__tool:active {
+    transform: scale(0.96);
 }
 
 .edit-board__input,
@@ -113,37 +136,46 @@
     width: 100%;
     box-sizing: border-box;
     margin: 0;
-    padding: 8px 10px;
+    padding: 10px 12px;
     font: inherit;
-    font-size: 0.95rem;
-    color: var(--rl-ink, #18181b);
-    background: var(--rl-surface-raised, #f6f6f7);
-    border: 1px solid var(--rl-line, rgba(24, 24, 27, 0.14));
-    border-radius: 10px;
+    color: var(--rl-ink);
+    background: var(--rl-surface-raised);
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-md);
+}
+
+.edit-board__input {
+    font-family: var(--rl-font-serif);
+    font-size: 1.55rem;
+    font-weight: 500;
+    line-height: 1.2;
 }
 
 .edit-board__textarea {
     flex: 1 1 auto;
     min-height: 8rem;
     resize: none;
+    font-size: 1.15rem;
+    line-height: 1.55;
+    font-weight: 400;
 }
 
 .edit-board__input--current,
 .edit-board__textarea--current {
-    border-color: var(--rl-ink, #18181b);
-    box-shadow: 0 0 0 1px var(--rl-ink, #18181b);
+    border-color: var(--rl-ink);
+    box-shadow: 0 0 0 1px var(--rl-ink);
 }
 
 .edit-board__input:focus-visible,
 .edit-board__textarea:focus-visible {
-    outline: 2px solid var(--rl-accent, #3d8bff);
+    outline: 2px solid var(--rl-accent);
     outline-offset: 1px;
 }
 
 .edit-board__hint {
     margin: 6px 0 0;
     font-size: 0.78rem;
-    color: var(--rl-ink-muted, #6b7280);
+    color: var(--rl-ink-muted);
 }
 
 .edit-board__footer {
@@ -156,77 +188,58 @@
     margin-top: 16px;
 }
 
+.edit-board__save {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 104px;
+    min-height: 44px;
+    padding: 0 22px;
+    box-sizing: border-box;
+    border: 1px solid var(--rl-primary);
+    border-radius: var(--rl-radius-pill);
+    background: var(--rl-primary);
+    color: var(--rl-canvas);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--rl-shadow-popover);
+    transition: transform var(--rl-dur-fast) var(--rl-ease-emphasized), opacity var(--rl-dur-fast) var(--rl-ease-standard);
+}
+
+.edit-board__save:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.edit-board__save:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.edit-board__save:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
 .edit-board__error {
     margin: 0;
     min-width: 0;
-    font-size: 0.82rem;
-    color: var(--rl-danger, #d92d20);
+    font-size: 0.84rem;
+    color: var(--rl-danger);
 }
 
-
-/* Moss refinement: editing controls align to the same 40px action grid. */
-.edit-board__bar,
-.edit-board__tools,
-.edit-board__footer {
-    align-items: center;
+@media (pointer: coarse) {
+    .edit-board__tool {
+        min-height: var(--rl-tap-min);
+        padding: 6px 14px;
+    }
 }
 
-.edit-board__close {
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
-    box-sizing: border-box;
-}
-
-.edit-board__tool {
-    min-height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    line-height: 1;
-}
-
-.edit-board__footer button {
-    min-height: 40px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-}
-
-
-/* Save action: keep the WebGL shine behind, never above, the actual label. */
-.edit-board__footer .specular-button {
-    position: relative;
-    z-index: 0;
-    min-width: 92px;
-    min-height: 40px;
-    overflow: hidden;
-    color: #fffdf8 !important;
-    background: var(--rl-brand, #18352e);
-    border: 1px solid var(--rl-brand, #18352e);
-    isolation: isolate;
-}
-
-.edit-board__footer .specular-button__light {
-    z-index: 1;
-    pointer-events: none;
-}
-
-.edit-board__footer .specular-button__label {
-    position: relative;
-    z-index: 3;
-    display: inline-flex;
-    align-items: center;
-    min-height: 18px;
-    color: #fffdf8 !important;
-    -webkit-text-fill-color: #fffdf8;
-    opacity: 1;
-    visibility: visible;
-}
-
-.edit-board__footer .specular-button:hover:not(:disabled) {
-    background: var(--rl-brand-hover, #245447);
-    border-color: var(--rl-brand-hover, #245447);
+@media (prefers-reduced-motion: reduce) {
+    .edit-board,
+    .edit-board * {
+        animation: none !important;
+        transition: none !important;
+    }
 }

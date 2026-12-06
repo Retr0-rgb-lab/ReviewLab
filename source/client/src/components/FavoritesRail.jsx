@@ -28,8 +28,8 @@ export default function FavoritesRail({
             <button
                 type="button"
                 className={`favorites-rail__button favorites-rail__button--favorite${filterActive ? ' favorites-rail__button--active' : ''}`}
-                aria-label="Favorites"
-                title="Favorites"
+                aria-label="Favorites only"
+                title={filterActive ? 'Show all cards' : 'Show only favorites'}
                 aria-pressed={filterActive}
                 onClick={() => onToggleFilter?.()}
             >
@@ -45,11 +45,12 @@ export default function FavoritesRail({
             <button
                 type="button"
                 className="favorites-rail__button"
-                aria-label="Zen mode"
+                aria-label="Enter zen mode"
                 title="Zen mode"
                 onClick={() => onOpenZen?.()}
             >
                 <HugeiconsIcon icon={FullscreenIcon} size={22} color="currentColor" aria-hidden="true" />
+                <span className="favorites-rail__label">Zen</span>
             </button>
         </aside>
     )

@@ -1,28 +1,23 @@
 // Card wheel: the stack of small cards on the left of the screen.
 //
 // The cards lie on an arc and the one in the middle of the arc is the card
-// in focus. The wheel is controlled: the host says which card is the
-// current one and the wheel turns to it.
-//
-// The geometry is the one of the Option Wheel of React Bits, but the wheel
-// is drawn here on purpose. That component keeps its position inside
-// itself: it takes the first index as its start and offers no way to move
-// it from the outside, and a controlled wheel needs exactly that.
+// in focus. The wheel tracks pointer velocity, applies a selection hysteresis
+// deadzone to prevent boundary jitter, and releases pointer capture reliably.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Note01Icon } from '@hugeicons/core-free-icons'
 import './CardWheel.css'
 
-// One card is 44px high and the gap between two cards is 8px.
 const ROW_H = 52
 const TILT = 6
 const CURVE = 1
-const BLUR = 2
-const FADE = 0.25
-const MIN_OPACITY = 0.05
-const INSET = 200
+const FADE = 0.08
+const MIN_OPACITY = 0.72
+const SHIFT_X = 72
 const DRAG_THRESHOLD = 4
+const REPORT_DEADZONE = 0.62
+const WHEEL_HISTORY_MS = 90
 
 const STATUS_LABEL = {
     mastered: 'Mastered',
@@ -30,14 +25,11 @@ const STATUS_LABEL = {
     unmarked: 'Not marked',
 }
 
-// The wheel goes around, so every index is wrapped into the list.
 function wrap(index, count) {
     if (count <= 0) return 0
     return ((index % count) + count) % count
 }
 
-// A card knows three states, everything that is neither mastered nor not
-// mastered is unmarked.
 function masteryState(mastery) {
     if (mastery === 'mastered') return 'mastered'
     if (mastery === 'unmastered') return 'unmastered'
@@ -62,6 +54,7 @@ export default function CardWheel({
     const dragRef = useRef(null)
     const dragMovedRef = useRef(false)
     const reportedRef = useRef(null)
+    const reportedPosRef = useRef(wrap(activeIndex, count))
     const onSelectRef = useRef(onSelect)
     const onActiveClickRef = useRef(onActiveClick)
 
@@ -69,17 +62,15 @@ export default function CardWheel({
     onActiveClickRef.current = onActiveClick
     posRef.current = pos
 
-    // The host owns the index. A drag owns the position while it lasts, the
-    // host catches up with it afterwards.
     useEffect(() => {
         activeRef.current = activeIndex
         if (dragRef.current) return
         const next = wrap(activeIndex, count)
         posRef.current = next
+        reportedPosRef.current = next
         setPos(next)
     }, [activeIndex, count])
 
-    // The host is told about a new card, but only when it really changes.
     const report = useCallback((index) => {
         if (reportedRef.current === index) return
         reportedRef.current = index
@@ -92,8 +83,6 @@ export default function CardWheel({
         report(wrap(current + direction, count))
     }, [count, report])
 
-    // The wheel of the mouse is registered by hand, so the page can be kept
-    // from scrolling while the wheel is used.
     useEffect(() => {
         const node = wheelRef.current
         if (!node) return
@@ -109,7 +98,6 @@ export default function CardWheel({
             timer = setTimeout(() => {
                 accumulated = 0
             }, 140)
-            // One card per notch of the wheel.
             if (Math.abs(accumulated) < ROW_H) return
             const direction = accumulated > 0 ? 1 : -1
             accumulated -= direction * ROW_H
@@ -124,37 +112,76 @@ export default function CardWheel({
     }, [count, step])
 
     function handlePointerDown(event) {
-        if (count === 0) return
-        dragRef.current = { y: event.clientY, pos: posRef.current }
+        if (count === 0 || event.button !== 0) return
+        dragRef.current = {
+            pointerId: event.pointerId,
+            y: event.clientY,
+            pos: posRef.current,
+            hist: [{ t: performance.now(), y: event.clientY }],
+        }
         dragMovedRef.current = false
     }
 
     function handlePointerMove(event) {
         const drag = dragRef.current
-        if (!drag) return
+        if (!drag || drag.pointerId !== event.pointerId) return
         const dy = event.clientY - drag.y
         if (!dragMovedRef.current) {
             if (Math.abs(dy) <= DRAG_THRESHOLD) return
             dragMovedRef.current = true
             setDragging(true)
-            wheelRef.current?.setPointerCapture?.(event.pointerId)
+            try {
+                wheelRef.current?.setPointerCapture?.(event.pointerId)
+            } catch {}
+        }
+        const now = performance.now()
+        drag.hist.push({ t: now, y: event.clientY })
+        while (drag.hist.length > 2 && now - drag.hist[0].t > WHEEL_HISTORY_MS) {
+            drag.hist.shift()
         }
         const next = drag.pos - dy / ROW_H
         posRef.current = next
         setPos(next)
-        report(wrap(Math.round(next), count))
+        if (Math.abs(next - reportedPosRef.current) >= REPORT_DEADZONE) {
+            const targetIndex = wrap(Math.round(next), count)
+            reportedPosRef.current = Math.round(next)
+            report(targetIndex)
+        }
     }
 
-    function handlePointerEnd() {
+    function handlePointerEnd(event) {
+        const drag = dragRef.current
+        if (!drag || (event && drag.pointerId !== event.pointerId)) return
         dragRef.current = null
+        try {
+            if (wheelRef.current?.hasPointerCapture?.(drag.pointerId)) {
+                wheelRef.current.releasePointerCapture(drag.pointerId)
+            }
+        } catch {}
         setDragging(false)
         if (!dragMovedRef.current) return
-        const index = wrap(Math.round(posRef.current), count)
-        // The host owns the index, so the wheel goes back to it when the host
-        // did not follow the drag.
-        const target = activeRef.current === index ? index : wrap(activeRef.current, count)
-        posRef.current = target
-        setPos(target)
+
+        // Project momentum along release velocity (1 to 3 cards max).
+        let momentumSteps = 0
+        if (drag.hist.length >= 2) {
+            const first = drag.hist[0]
+            const last = drag.hist[drag.hist.length - 1]
+            const dt = last.t - first.t
+            if (dt > 0 && performance.now() - last.t < WHEEL_HISTORY_MS) {
+                const vy = (last.y - first.y) / dt
+                if (Math.abs(vy) > 0.35) {
+                    const projected = Math.round((-vy * 140) / ROW_H)
+                    momentumSteps = Math.max(-3, Math.min(3, projected))
+                }
+            }
+        }
+        const snapped = wrap(Math.round(posRef.current) + momentumSteps, count)
+        if (snapped !== wrap(activeRef.current, count)) {
+            report(snapped)
+        }
+        posRef.current = snapped
+        reportedPosRef.current = snapped
+        setPos(snapped)
     }
 
     function handleKeyDown(event) {
@@ -166,16 +193,13 @@ export default function CardWheel({
         } else {
             return
         }
-        // The arrows move the wheel and not the page.
         event.preventDefault()
         event.stopPropagation()
         step(direction)
     }
 
     function handleCardClick(index) {
-        // A click that ended a drag is not a click on the card.
         if (dragMovedRef.current) return
-        // The card already in focus flips. A different card is only selected.
         if (index === wrap(activeRef.current, count)) {
             onActiveClickRef.current?.()
             return
@@ -183,8 +207,6 @@ export default function CardWheel({
         report(index)
     }
 
-    // The place of every card on the arc. The distance to the card is taken
-    // the short way round, so the wheel goes around.
     const layout = useMemo(() => {
         if (count === 0) return []
         const tiltRad = (TILT * Math.PI) / 180
@@ -198,8 +220,7 @@ export default function CardWheel({
             const x = -radius * (1 - Math.cos(angle)) * CURVE
             const rotation = (angle * 180) / Math.PI
             const opacity = Math.max(MIN_OPACITY, 1 - Math.abs(distance) * FADE)
-            const blur = Math.abs(distance) * BLUR
-            return { index, x, y, rotation, opacity, blur }
+            return { index, x, y, rotation, opacity }
         })
     }, [cards, count, pos])
 
@@ -217,6 +238,7 @@ export default function CardWheel({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}
+            onLostPointerCapture={handlePointerEnd}
             onKeyDown={handleKeyDown}
         >
             {layout.map((entry) => {
@@ -230,9 +252,8 @@ export default function CardWheel({
                         aria-selected={selected}
                         className={`card-wheel__card${selected ? ' card-wheel__card--active' : ''}`}
                         style={{
-                            transform: `translate(${entry.x.toFixed(2)}px, calc(${entry.y.toFixed(2)}px - 50%)) rotate(${entry.rotation.toFixed(3)}deg)`,
+                            transform: `translate(${(entry.x + SHIFT_X).toFixed(2)}px, calc(${entry.y.toFixed(2)}px - 50%)) rotate(${entry.rotation.toFixed(3)}deg)`,
                             opacity: entry.opacity.toFixed(3),
-                            filter: entry.blur > 0 ? `blur(${entry.blur.toFixed(2)}px)` : 'none',
                         }}
                         onClick={() => handleCardClick(entry.index)}
                     >

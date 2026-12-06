@@ -4,9 +4,9 @@
 // the current view and the layers that cover it. Every view draws its own
 // top bar, its own columns and its own theme switch.
 
-export default function AppShell({ children, overlay }) {
+export default function AppShell({ children, overlay, containerRef = null }) {
     return (
-        <div className="app-shell">
+        <div className="app-shell" ref={containerRef}>
             <div className="app-shell__content">
                 <div className="app-shell__main">{children}</div>
             </div>

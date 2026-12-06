@@ -1,52 +1,113 @@
 // Arc gallery: the card browser that the ordinary view and the zen mode share.
-//
-// The gallery has one continuous zoom value t between 0 and 1.
-//   t = 1 is the focused state: the active card fills the middle and the
-//        other cards sit behind it as a deck, so only their edges show.
-//   t = 0 is the overview state: every card of the level stands on a shallow
-//        arc, the active one in the middle, the sides turned away and faded.
-//
-// The arc is a cylinder seen from the front. A card at the angle theta sits
-// at x = R sin(theta) and is pushed back by R (1 - cos(theta)), so the row
-// curves away at the sides. The rotation of the card is the same theta.
-//
-// The keyboard, the drag that changes the card and the pinch that changes the
-// zoom all live here, so the two views share the same feel.
+// One card stands in front. The cards behind fan up and to the right.
+// Pointer drag uses motion values with interruptible springs and velocity
+// continuity, and disambiguates vertical scrolling on long card backs.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { StarIcon } from '@hugeicons/core-free-icons'
+import { StarIcon, Tick02Icon, MultiplicationSignIcon } from '@hugeicons/core-free-icons'
 import FlipCard from './react-bits/FlipCard.jsx'
+import EmptyCardMark from './EmptyCardMark.jsx'
 import { renderCardBody } from '../views/cardBody.jsx'
 import './ArcGallery.css'
 
-// The cylinder the cards stand on.
-const ARC_RADIUS = 1400
-const ARC_STEP = 7
-const ARC_DEPTH = 0.85
-// The deck behind the focused card.
-const DECK_OFFSET = 16
-const DECK_DEPTH = 8
-// The drag that changes the card. A small move is still a click. The card
-// follows the pointer in any direction. A finished move changes the card in
-// the direction of that move. Anything shorter returns the card to its place.
-const DRAG_THRESHOLD = 12
+const SLOP = { fine: 5, coarse: 10 }
 const DRAG_COMMIT = 56
 const DRAG_HISTORY_MS = 90
-// Pixels per millisecond over the recent samples. Slower than this is a drag
-// that has to cover DRAG_COMMIT before it changes the card.
-const DRAG_FLICK = 0.8
-// The file view shows one card. The cards behind it peek a little to the right.
+const DRAG_FLICK = 0.65
+
 const ROW_WIDE = { w: 520, h: 360 }
-const ROW_MID = { w: 440, h: 300 }
-const ROW_NARROW = { w: 280, h: 210 }
-const DECK_PEEK = 16
+const ROW_DESK = { w: 460, h: 320 }
+const ROW_MID = { w: 400, h: 280 }
+const ROW_NARROW = { w: 280, h: 200 }
+const DECK_PEEK_X = 26
+const DECK_PEEK_Y = -20
 
-const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
-const lerp = (from, to, amount) => from + (to - from) * amount
+// Estimates a comfortable font size from box dimensions and text length in a
+// single pass without running a multi-step DOM reflow loop.
+function estimateFitFontSize(width, height, text, min, max, ceiling, isBody) {
+    const cap = ceiling ? Math.min(max, ceiling) : max
+    if (width < 8 || height < 8) {
+        return min
+    }
+    const raw = typeof text === 'string' ? text : ''
+    const len = Math.max(1, Array.from(raw).length)
+    const lines = Math.max(1, raw.split('\n').length)
+    const usableW = Math.max(80, width - 24)
+    const usableH = Math.max(60, height - 36)
+    const lineHeight = isBody ? 1.6 : 1.18
+    const charRatio = isBody ? 0.54 : 0.58
+    const areaFactor = Math.sqrt((usableW * usableH) / (len * charRatio * lineHeight * 1.35))
+    const lineFactor = usableH / (lines * lineHeight * 1.1)
+    const rawSize = Math.floor(Math.min(areaFactor, lineFactor))
+    return Math.max(min, Math.min(cap, rawSize))
+}
 
-// The index of a card in a list of length, wrapping in both directions.
+function sizeTier(px) {
+    if (px >= 38) return 'lg'
+    if (px >= 28) return 'md'
+    return 'sm'
+}
+
+function FittedCopy({ tag: Tag = 'div', className, min, max, ceiling = null, onFit = null, isBody = false, textValue = '', children }) {
+    const boxRef = useRef(null)
+    const textRef = useRef(null)
+    const [boxSize, setBoxSize] = useState({ w: 0, h: 0 })
+
+    useLayoutEffect(() => {
+        const box = boxRef.current
+        if (!box) {
+            return undefined
+        }
+        let raf = 0
+        const read = () => {
+            const w = box.clientWidth
+            const h = box.clientHeight
+            setBoxSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
+        }
+        read()
+        const observer = new ResizeObserver(() => {
+            cancelAnimationFrame(raf)
+            raf = requestAnimationFrame(read)
+        })
+        observer.observe(box)
+        return () => {
+            cancelAnimationFrame(raf)
+            observer.disconnect()
+        }
+    }, [])
+
+    const fontSize = useMemo(
+        () => estimateFitFontSize(boxSize.w, boxSize.h, textValue, min, max, ceiling, isBody),
+        [boxSize.w, boxSize.h, textValue, min, max, ceiling, isBody],
+    )
+
+    useLayoutEffect(() => {
+        onFit?.(fontSize)
+        const box = boxRef.current
+        const text = textRef.current
+        if (!box || !text || boxSize.h < 8) {
+            return
+        }
+        const overflow = text.scrollHeight > box.clientHeight + 2 || text.scrollWidth > box.clientWidth + 2
+        box.classList.toggle('arc-gallery__fit--overflow', overflow)
+    }, [fontSize, boxSize.w, boxSize.h, textValue, onFit])
+
+    return (
+        <div className="arc-gallery__fit" ref={boxRef}>
+            <Tag
+                ref={textRef}
+                className={className}
+                data-size={Tag === 'h2' ? sizeTier(fontSize) : undefined}
+                style={{ fontSize: `${fontSize}px` }}
+            >
+                {children}
+            </Tag>
+        </div>
+    )
+}
+
 export function wrapIndex(index, length) {
     if (!length) {
         return 0
@@ -54,75 +115,24 @@ export function wrapIndex(index, length) {
     return ((Math.round(index) % length) + length) % length
 }
 
-// The distance from the active card, in steps, taking the short way round.
-export function offsetOf(index, activeIndex, length, loop) {
-    let distance = index - activeIndex
-    if (loop && length > 1) {
-        if (distance > length / 2) {
-            distance -= length
-        } else if (distance < -length / 2) {
-            distance += length
-        }
+// Pure gesture outcome helper: returns +1 (next), -1 (previous), or 0 (snap back).
+// Dragging left or up advances to the next card (+1); right or down goes back (-1).
+export function dragStepDirection(dx, dy, vx, vy, threshold = SLOP.fine, commit = DRAG_COMMIT, flick = DRAG_FLICK) {
+    const travel = Math.hypot(dx, dy)
+    const speed = Math.hypot(vx, vy)
+    const committed = travel >= commit || (travel >= threshold && speed >= flick)
+    if (!committed) {
+        return 0
     }
-    return distance
-}
-
-// Where one card stands at the given zoom. The deck is the focused state and
-// the cylinder is the overview state; the two are mixed by t.
-export function cardLayout(index, activeIndex, length, t, options = {}) {
-    const {
-        radius = ARC_RADIUS,
-        step = ARC_STEP,
-        depth = ARC_DEPTH,
-        deckOffset = DECK_OFFSET,
-        deckDepth = DECK_DEPTH,
-        loop = true,
-    } = options
-
-    const distance = offsetOf(index, activeIndex, length, loop)
-    const steps = Math.abs(distance)
-    const theta = (distance * step * Math.PI) / 180
-
-    // The cylinder: the card stands on the arc and is turned away at the sides.
-    const arcX = radius * Math.sin(theta)
-    const arcY = radius * (1 - Math.cos(theta)) * 0.12
-    const arcZ = -radius * (1 - Math.cos(theta)) * depth
-    const arcRotate = -(distance * step)
-    const arcScale = 1 - Math.min(steps, 5) * 0.07
-    const arcOpacity = clamp(1 - steps * 0.22, 0, 1)
-
-    // The deck: the cards behind the active one peek out to the upper left.
-    const deck = Math.min(steps, 3)
-    const deckX = -deck * deckOffset
-    const deckY = -deck * deckOffset
-    const deckZ = -deck * deckDepth
-    const deckScale = 1
-    const deckOpacity = 1
-    const deckRotate = 0
-
-    return {
-        x: lerp(arcX, deckX, t),
-        y: lerp(arcY, deckY, t),
-        z: lerp(arcZ, deckZ, t),
-        rotateY: lerp(arcRotate, deckRotate, t),
-        scale: lerp(arcScale, deckScale, t),
-        opacity: lerp(arcOpacity, deckOpacity, t),
-        blur: lerp(Math.min(steps, 4) * 1.6, 0, t),
-        distance,
+    const useVelocity = Math.abs(vx) >= flick || Math.abs(vy) >= flick
+    const ax = useVelocity ? vx : dx
+    const ay = useVelocity ? vy : dy
+    if (Math.abs(ax) >= Math.abs(ay)) {
+        return ax < 0 ? 1 : -1
     }
+    return ay < 0 ? 1 : -1
 }
 
-// The zoom value that belongs to a zoom name.
-export function zoomValue(zoom) {
-    return zoom === 'overview' ? 0 : 1
-}
-
-// The zoom name that belongs to a zoom value.
-export function zoomName(value) {
-    return value < 0.5 ? 'overview' : 'focused'
-}
-
-// A field keeps Enter, the arrows and Esc. The gallery does not take them.
 function keepsOwnKeys(target) {
     if (!(target instanceof Element)) {
         return false
@@ -133,7 +143,6 @@ function keepsOwnKeys(target) {
     return Boolean(target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
 }
 
-// Speed over the samples still inside the recent window, in both axes.
 function recentVelocity(hist, now) {
     if (!hist || hist.length < 2) {
         return { x: 0, y: 0 }
@@ -150,7 +159,6 @@ function recentVelocity(hist, now) {
     }
 }
 
-// One card in front. Every other card steps only to the right, a sliver each.
 function deckPlace(index, activeIndex, length) {
     let steps = index - activeIndex
     if (length > 0 && steps < 0) {
@@ -158,36 +166,27 @@ function deckPlace(index, activeIndex, length) {
     }
     const depth = steps === 0 ? 0 : Math.min(steps, 3)
     return {
-        x: depth * DECK_PEEK,
-        y: depth * 3,
-        z: -depth * 16,
+        steps,
+        x: depth * DECK_PEEK_X,
+        y: depth * DECK_PEEK_Y,
+        z: -depth * 18,
         rotateY: 0,
-        scale: 1,
+        rotateZ: depth * -3.5,
+        scale: 1 - depth * 0.04,
         opacity: steps > 3 ? 0 : 1,
-        blur: 0,
         distance: depth,
     }
 }
 
-function deckSize(viewport, large) {
-    if (large) {
-        if (viewport < 900) {
-            return { w: Math.min(viewport - 32, 440), h: Math.round(viewport * 0.36) }
-        }
-        return {
-            w: Math.min(640, Math.round(viewport * 0.34)),
-            h: Math.min(620, Math.round((viewport - 140) * 0.86)),
-        }
-    }
-    return rowSizeFor(viewport)
-}
-
-function rowSizeFor(viewport) {
+export function rowSizeFor(viewport) {
     if (viewport < 720) {
         return ROW_NARROW
     }
     if (viewport < 1100) {
         return ROW_MID
+    }
+    if (viewport < 1280) {
+        return ROW_DESK
     }
     return ROW_WIDE
 }
@@ -196,44 +195,54 @@ export default function ArcGallery({
     cards = [],
     activeIndex = 0,
     onActiveIndexChange = null,
-    zoom = 'focused',
-    onZoomChange = null,
     onFlip = null,
-    focusExtra = null,
     flipRequest = undefined,
-    arrangement = 'arc',
     dragEnabled = true,
     keysEnabled = true,
     face,
     onFaceChange = null,
     preview = null,
     large = false,
+    narrow = null,
     theme = 'White',
     className = '',
 }) {
+    const reduce = useReducedMotion()
     const count = cards.length
-    const [t, setT] = useState(() => zoomValue(zoom))
     const [flippedIds, setFlippedIds] = useState({})
-    // Extra horizontal shift while a drag is active. It is not part of cardLayout.
-    const [drag, setDrag] = useState({ x: 0, y: 0, origin: null })
+    const [hasFlipped, setHasFlipped] = useState(false)
+    const [isDragging, setIsDragging] = useState(false)
     const [viewport, setViewport] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth))
-    const tRef = useRef(t)
+
+    const dragX = useMotionValue(0)
+    const dragY = useMotionValue(0)
+    const settleXRef = useRef(null)
+    const settleYRef = useRef(null)
+    const flingTimerRef = useRef(null)
     const dragRef = useRef(null)
-    const pinchRef = useRef(null)
-    const touchRef = useRef(null)
     const flipRequestRef = useRef(flipRequest)
-    const row = arrangement === 'row' || arrangement === 'deck'
-    const activeCardRef = useRef(null)
     const flippedRef = useRef({})
     const galleryRef = useRef(null)
-    const settleTimer = useRef(null)
     const [fitted, setFitted] = useState(null)
-    const cardSize = row
-        ? (large && fitted ? fitted : rowSizeFor(viewport))
-        : { w: 320, h: 440 }
+    const [titleSize, setTitleSize] = useState(52)
 
-    // In edit mode the card takes the same rectangle as the editor pane.
-    // Layout, not a passive effect, so the first paint is already the pane size.
+    const cardSize = large && fitted
+        ? fitted
+        : (viewport < 720 && narrow ? narrow : rowSizeFor(viewport))
+
+    const stopMotion = useCallback(() => {
+        settleXRef.current?.stop()
+        settleYRef.current?.stop()
+        settleXRef.current = null
+        settleYRef.current = null
+        if (flingTimerRef.current) {
+            window.clearTimeout(flingTimerRef.current)
+            flingTimerRef.current = null
+        }
+    }, [])
+
+    useEffect(() => () => stopMotion(), [stopMotion])
+
     useLayoutEffect(() => {
         if (!large) {
             setFitted(null)
@@ -262,34 +271,7 @@ export default function ArcGallery({
         return () => window.removeEventListener('resize', onResize)
     }, [])
 
-    // The zoom name comes from the outside. The value inside moves towards it.
     useEffect(() => {
-        const target = zoomValue(zoom)
-        const from = tRef.current
-        if (Math.abs(target - from) < 0.001) {
-            return undefined
-        }
-        let frame = 0
-        const start = performance.now()
-        const duration = 320
-        const step = (now) => {
-            const done = Math.min(1, (now - start) / duration)
-            const eased = 1 - Math.pow(1 - done, 3)
-            const value = from + (target - from) * eased
-            tRef.current = value
-            setT(value)
-            if (done < 1) {
-                frame = requestAnimationFrame(step)
-            }
-        }
-        frame = requestAnimationFrame(step)
-        return () => cancelAnimationFrame(frame)
-    }, [zoom])
-
-    // A new active card starts on its front side.
-    useEffect(() => {
-        // A newly selected card starts on its front. Refreshing the same card
-        // must not undo a flip that just happened.
         const id = cards[activeIndex]?.id
         if (!id || !flippedRef.current[id]) {
             return
@@ -298,7 +280,7 @@ export default function ArcGallery({
         delete next[id]
         flippedRef.current = next
         setFlippedIds(next)
-    }, [activeIndex])
+    }, [activeIndex, cards])
 
     const stepCard = useCallback((direction) => {
         if (!count) {
@@ -314,6 +296,7 @@ export default function ArcGallery({
         if (!id) {
             return
         }
+        setHasFlipped(true)
         const nextBack = !flippedRef.current[id]
         const next = { ...flippedRef.current, [id]: nextBack }
         flippedRef.current = next
@@ -326,8 +309,6 @@ export default function ArcGallery({
         }
     }, [onFlip, onFaceChange])
 
-    // Follow the face the editor asks for. A click updates that face itself,
-    // so this does not run again for the same value and cannot flip the card back.
     useEffect(() => {
         if (face !== 'front' && face !== 'back') {
             return
@@ -345,8 +326,6 @@ export default function ArcGallery({
         setFlippedIds(next)
     }, [face, activeIndex, cards])
 
-    // A later change of flipRequest flips the active card. The value present
-    // at mount does not, so a host can count up from zero without a first flip.
     useEffect(() => {
         if (Object.is(flipRequestRef.current, flipRequest)) {
             return
@@ -355,88 +334,6 @@ export default function ArcGallery({
         flipCard(cards[activeIndex]?.id)
     }, [flipRequest, flipCard, cards, activeIndex])
 
-    // The pinch of a track pad arrives as a wheel event with the control key.
-    useEffect(() => {
-        if (typeof onZoomChange !== 'function') {
-            return undefined
-        }
-        let timer = 0
-        const onWheel = (event) => {
-            if (!event.ctrlKey) {
-                return
-            }
-            event.preventDefault()
-            const value = clamp(tRef.current - event.deltaY * 0.004, 0, 1)
-            tRef.current = value
-            setT(value)
-            window.clearTimeout(timer)
-            timer = window.setTimeout(() => {
-                if (typeof onZoomChange === 'function') {
-                    onZoomChange(zoomName(value))
-                }
-            }, 220)
-        }
-        window.addEventListener('wheel', onWheel, { passive: false })
-        return () => {
-            window.clearTimeout(timer)
-            window.removeEventListener('wheel', onWheel)
-        }
-    }, [onZoomChange])
-
-    // Two fingers on a touch screen do the same thing.
-    useEffect(() => {
-        if (typeof onZoomChange !== 'function') {
-            return undefined
-        }
-        const distance = (touches) => {
-            const dx = touches[0].clientX - touches[1].clientX
-            const dy = touches[0].clientY - touches[1].clientY
-            return Math.hypot(dx, dy)
-        }
-        const onStart = (event) => {
-            if (event.touches.length !== 2) {
-                return
-            }
-            event.preventDefault()
-            touchRef.current = { base: distance(event.touches), value: tRef.current }
-        }
-        const onMove = (event) => {
-            const start = touchRef.current
-            if (!start || event.touches.length !== 2) {
-                return
-            }
-            event.preventDefault()
-            const ratio = distance(event.touches) / Math.max(start.base, 1)
-            const value = clamp(start.value * ratio, 0, 1)
-            tRef.current = value
-            setT(value)
-        }
-        const onEnd = (event) => {
-            if (!touchRef.current) {
-                return
-            }
-            if (event.touches.length < 2) {
-                touchRef.current = null
-                if (typeof onZoomChange === 'function') {
-                    onZoomChange(zoomName(tRef.current))
-                }
-            }
-        }
-        window.addEventListener('touchstart', onStart, { passive: false })
-        window.addEventListener('touchmove', onMove, { passive: false })
-        window.addEventListener('touchend', onEnd)
-        window.addEventListener('touchcancel', onEnd)
-        return () => {
-            window.removeEventListener('touchstart', onStart)
-            window.removeEventListener('touchmove', onMove)
-            window.removeEventListener('touchend', onEnd)
-            window.removeEventListener('touchcancel', onEnd)
-        }
-    }, [onZoomChange])
-
-    // The keyboard changes the card. A field that has the focus keeps its keys.
-    // Enter is taken on the way down, so the card's own key handler cannot
-    // flip a private copy of the state. The gallery is the source of truth.
     useEffect(() => {
         if (!keysEnabled) {
             return undefined
@@ -448,7 +345,6 @@ export default function ArcGallery({
             if (keepsOwnKeys(event.target)) {
                 return
             }
-            // A real button or link keeps Enter. The card itself is not one.
             if (event.target instanceof Element && event.target.closest('button, a')) {
                 return
             }
@@ -457,19 +353,16 @@ export default function ArcGallery({
             if (event.repeat) {
                 return
             }
-            if (tRef.current < 0.5) {
-                if (typeof onZoomChange === 'function') {
-                    onZoomChange('focused')
-                }
-                return
-            }
             flipCard(cards[activeIndex]?.id)
         }
         window.addEventListener('keydown', onEnter, true)
         return () => window.removeEventListener('keydown', onEnter, true)
-    }, [onZoomChange, flipCard, cards, activeIndex])
+    }, [keysEnabled, flipCard, cards, activeIndex])
 
     useEffect(() => {
+        if (!keysEnabled) {
+            return undefined
+        }
         const onKeyDown = (event) => {
             if (event.ctrlKey || event.metaKey || event.altKey) {
                 return
@@ -491,123 +384,162 @@ export default function ArcGallery({
         return () => window.removeEventListener('keydown', onKeyDown)
     }, [stepCard, keysEnabled])
 
-    // The drag that changes the card. The window listens, so the card does
-    // not have to give up the pointer to the gallery. The card follows the
-    // pointer in any direction. A finished move goes to the next or previous
-    // card along the stronger axis. A short move returns the card.
-    useEffect(() => {
-        const onMove = (event) => {
-            const gesture = dragRef.current
-            if (!gesture || gesture.pointerId !== event.pointerId) {
-                return
-            }
-            const dx = event.clientX - gesture.startX
-            const dy = event.clientY - gesture.startY
-            if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) {
-                return
-            }
-            gesture.moved = true
-            if (!gesture.origin && activeCardRef.current) {
-                const rect = activeCardRef.current.getBoundingClientRect()
-                gesture.origin = {
-                    left: rect.left,
-                    top: rect.top,
-                    width: rect.width,
-                    height: rect.height,
-                }
-            }
-            const now = performance.now()
-            gesture.hist.push({ t: now, x: event.clientX, y: event.clientY })
-            while (gesture.hist.length > 2 && now - gesture.hist[0].t > DRAG_HISTORY_MS) {
-                gesture.hist.shift()
-            }
-            setDrag({ x: dx, y: dy, origin: gesture.origin || null })
+    const springBack = useCallback((vx = 0, vy = 0) => {
+        stopMotion()
+        if (reduce) {
+            dragX.jump(0)
+            dragY.jump(0)
+            return
         }
-        const finish = (event, cancelled) => {
-            const gesture = dragRef.current
-            if (!gesture || gesture.pointerId !== event.pointerId) {
-                return
+        settleXRef.current = animate(dragX, 0, {
+            type: 'spring',
+            stiffness: 460,
+            damping: 38,
+            velocity: vx * 1000,
+            restDelta: 0.5,
+        })
+        settleYRef.current = animate(dragY, 0, {
+            type: 'spring',
+            stiffness: 460,
+            damping: 38,
+            velocity: vy * 1000,
+            restDelta: 0.5,
+        })
+    }, [dragX, dragY, reduce, stopMotion])
+
+    const releaseCapture = (pointerId) => {
+        const node = galleryRef.current
+        if (!node) return
+        try {
+            if (node.hasPointerCapture?.(pointerId)) {
+                node.releasePointerCapture(pointerId)
             }
-            dragRef.current = null
-            if (cancelled) {
-                setDrag({ x: 0, y: 0, origin: null })
-                return
-            }
-            if (!gesture.moved) {
-                setDrag({ x: 0, y: 0, origin: null })
-                // A click without a drag flips the card that is in front.
-                flipCard(cards[activeIndex]?.id)
-                return
-            }
-            const dx = event.clientX - gesture.startX
-            const dy = event.clientY - gesture.startY
-            const travel = Math.hypot(dx, dy)
-            const velocity = recentVelocity(gesture.hist, performance.now())
-            const speed = Math.hypot(velocity.x, velocity.y)
-            const flicked = travel >= DRAG_THRESHOLD && speed >= DRAG_FLICK
-            if (!(travel >= DRAG_COMMIT || flicked)) {
-                // The transition has to be on the float before the translate
-                // changes, or the browser paints the jump in one frame.
-                const origin = gesture.origin
-                setDrag({ x: dx, y: dy, origin, settling: true })
-                window.clearTimeout(settleTimer.current)
-                requestAnimationFrame(() => {
-                    setDrag({ x: 0, y: 0, origin, settling: true })
-                    settleTimer.current = window.setTimeout(() => {
-                        setDrag((current) => (current.settling ? { x: 0, y: 0, origin: null } : current))
-                    }, 240)
-                })
-                return
-            }
-            setDrag({ x: 0, y: 0, origin: null })
-            if (travel >= DRAG_COMMIT || flicked) {
-                const horizontal = Math.abs(dx) >= Math.abs(dy)
-                const forward = horizontal ? dx < 0 : dy < 0
-                stepCard(forward ? 1 : -1)
-            }
-        }
-        const onUp = (event) => finish(event, false)
-        const onCancel = (event) => finish(event, true)
-        window.addEventListener('pointermove', onMove)
-        window.addEventListener('pointerup', onUp)
-        window.addEventListener('pointercancel', onCancel)
-        return () => {
-            window.removeEventListener('pointermove', onMove)
-            window.removeEventListener('pointerup', onUp)
-            window.removeEventListener('pointercancel', onCancel)
-        }
-    }, [cards, activeIndex, flipCard, stepCard])
+        } catch {}
+    }
 
     const onPointerDown = useCallback((event) => {
-        if (!dragEnabled || event.button !== 0) {
+        if (!dragEnabled || event.button !== 0 || dragRef.current) {
             return
         }
-        if (event.target.closest('button, input, textarea, a, [data-no-drag]')) {
+        if (event.target instanceof Element && event.target.closest('button, input, textarea, a, [data-no-drag]')) {
             return
         }
+        stopMotion()
+        const scrollBox = event.target instanceof Element
+            ? event.target.closest('.arc-gallery__fit--overflow')
+            : null
+        const canScrollBack = Boolean(scrollBox && scrollBox.scrollHeight > scrollBox.clientHeight + 2)
         dragRef.current = {
             pointerId: event.pointerId,
             startX: event.clientX,
             startY: event.clientY,
-            moved: false,
+            slop: event.pointerType === 'touch' ? SLOP.coarse : SLOP.fine,
+            mode: 'pending',
+            canScrollBack,
             hist: [],
         }
-    }, [dragEnabled])
+    }, [dragEnabled, stopMotion])
 
-    const layouts = useMemo(() => {
+    const onPointerMove = useCallback((event) => {
+        const gesture = dragRef.current
+        if (!gesture || gesture.pointerId !== event.pointerId || gesture.mode === 'scroll') {
+            return
+        }
+        const dx = event.clientX - gesture.startX
+        const dy = event.clientY - gesture.startY
+        if (gesture.mode === 'pending') {
+            if (Math.hypot(dx, dy) < gesture.slop) {
+                return
+            }
+            if (gesture.canScrollBack && Math.abs(dy) > Math.abs(dx) * 1.2) {
+                gesture.mode = 'scroll'
+                return
+            }
+            gesture.mode = 'drag'
+            setIsDragging(true)
+            try {
+                galleryRef.current?.setPointerCapture?.(event.pointerId)
+            } catch {}
+        }
+        const now = performance.now()
+        gesture.hist.push({ t: now, x: event.clientX, y: event.clientY })
+        while (gesture.hist.length > 2 && now - gesture.hist[0].t > DRAG_HISTORY_MS) {
+            gesture.hist.shift()
+        }
+        dragX.set(dx)
+        dragY.set(dy)
+    }, [dragX, dragY])
+
+    const finishPointer = useCallback((event, cancelled) => {
+        const gesture = dragRef.current
+        if (!gesture || gesture.pointerId !== event.pointerId) {
+            return
+        }
+        dragRef.current = null
+        releaseCapture(event.pointerId)
+        setIsDragging(false)
+
+        if (gesture.mode === 'scroll') {
+            return
+        }
+        if (cancelled) {
+            springBack(0, 0)
+            return
+        }
+        if (gesture.mode === 'pending') {
+            dragX.jump(0)
+            dragY.jump(0)
+            flipCard(cards[activeIndex]?.id)
+            return
+        }
+
+        const dx = event.clientX - gesture.startX
+        const dy = event.clientY - gesture.startY
+        const velocity = recentVelocity(gesture.hist, performance.now())
+        const step = dragStepDirection(dx, dy, velocity.x, velocity.y, gesture.slop, DRAG_COMMIT, DRAG_FLICK)
+        if (step === 0) {
+            springBack(velocity.x, velocity.y)
+            return
+        }
+
+        if (reduce) {
+            dragX.jump(0)
+            dragY.jump(0)
+            stepCard(step)
+            return
+        }
+
+        stopMotion()
+        const flingX = dx + velocity.x * 110 + (Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? -90 : 90) : 0)
+        const flingY = dy + velocity.y * 110 + (Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? -70 : 70) : 0)
+        settleXRef.current = animate(dragX, flingX, { duration: 0.11, ease: [0.2, 0, 0, 1] })
+        settleYRef.current = animate(dragY, flingY, { duration: 0.11, ease: [0.2, 0, 0, 1] })
+        flingTimerRef.current = window.setTimeout(() => {
+            flingTimerRef.current = null
+            dragX.jump(0)
+            dragY.jump(0)
+            stepCard(step)
+        }, 100)
+    }, [activeIndex, cards, dragX, dragY, flipCard, reduce, springBack, stepCard, stopMotion])
+
+    const visibleCards = useMemo(() => {
         if (!count) {
             return []
         }
-        return cards.map((card, index) => (
-            row
-                ? deckPlace(index, activeIndex, count)
-                : cardLayout(index, activeIndex, count, t)
-        ))
-    }, [cards, activeIndex, count, t, row, cardSize.w])
+        const out = []
+        for (let index = 0; index < count; index += 1) {
+            const place = deckPlace(index, activeIndex, count)
+            if (place.steps <= 3) {
+                out.push({ card: cards[index], index, place })
+            }
+        }
+        return out
+    }, [cards, activeIndex, count])
 
     if (!count) {
         return (
             <div className={`arc-gallery arc-gallery--empty ${className}`} data-theme={theme}>
+                <EmptyCardMark />
                 <p className="arc-gallery__empty">This level has no cards.</p>
             </div>
         )
@@ -616,59 +548,72 @@ export default function ArcGallery({
     return (
         <div
             ref={galleryRef}
-            className={`arc-gallery${row ? ' arc-gallery--row' : ''} ${className}`}
+            className={`arc-gallery arc-gallery--row ${className}`}
             data-theme={theme}
             onPointerDown={onPointerDown}
-            style={row ? { '--row-w': `${cardSize.w}px`, '--row-h': `${cardSize.h}px` } : undefined}
+            onPointerMove={onPointerMove}
+            onPointerUp={(event) => finishPointer(event, false)}
+            onPointerCancel={(event) => finishPointer(event, true)}
+            onLostPointerCapture={(event) => finishPointer(event, true)}
+            style={{ '--row-w': `${cardSize.w}px`, '--row-h': `${cardSize.h}px` }}
         >
             <div className="arc-gallery__stage">
-                {cards.map((card, index) => {
-                    const place = layouts[index]
+                {visibleCards.map(({ card, index, place }) => {
                     const isActive = index === activeIndex
                     const flipped = Boolean(flippedIds[card.id])
-                    // The rest position stays in the layout. The drag is a flat
-                    // translate on the mover, so the mastery buttons travel
-                    // with the card instead of staying on the stage.
                     const style = {
-                        transform: `translate3d(${place.x.toFixed(2)}px, ${place.y.toFixed(2)}px, ${place.z.toFixed(2)}px) rotateY(${place.rotateY.toFixed(3)}deg) scale(${place.scale.toFixed(4)})`,
+                        transform: `translate3d(${place.x.toFixed(2)}px, ${place.y.toFixed(2)}px, ${place.z.toFixed(2)}px) rotateY(${place.rotateY.toFixed(3)}deg) rotateZ(${(place.rotateZ || 0).toFixed(2)}deg) scale(${place.scale.toFixed(4)})`,
                         opacity: place.opacity.toFixed(3),
                         zIndex: isActive ? 40 : Math.max(1, 40 - Math.abs(place.distance)),
-                        filter: place.blur > 0.05 ? `blur(${place.blur.toFixed(2)}px)` : undefined,
                     }
-                    const floating = isActive && drag.origin
-                    const floatStyle = floating
-                        ? {
-                            position: 'fixed',
-                            zIndex: 100,
-                            left: drag.origin.left,
-                            top: drag.origin.top,
-                            width: drag.origin.width,
-                            height: drag.origin.height,
-                            margin: 0,
-                            transform: `translate3d(${drag.x}px, ${drag.y}px, 0)`,
-                        }
-                        : undefined
                     const shown = isActive && preview ? preview : null
                     const shownTitle = shown ? shown.title : card.title
                     const shownBody = shown ? shown.body : card.body
                     const renderedBody = renderCardBody(shownBody)
-                    const faceClass = focusExtra && isActive ? 'arc-gallery__face arc-gallery__face--with-extra' : 'arc-gallery__face'
                     const front = (
-                        <div className={faceClass}>
-                            <div className="arc-gallery__head">
-                                <span className="arc-gallery__status" data-mastery={card.mastery} aria-hidden="true" />
-                                <h2 className="arc-gallery__title">{shownTitle}</h2>
-                                {card.favorite ? (
-                                    <HugeiconsIcon className="arc-gallery__star" icon={StarIcon} size={18} aria-hidden="true" />
+                        <div className="arc-gallery__face">
+                            <span className="arc-gallery__status" data-mastery={card.mastery} aria-hidden="true">
+                                {card.mastery === 'mastered' ? (
+                                    <HugeiconsIcon icon={Tick02Icon} size={12} strokeWidth={2.5} color="currentColor" />
                                 ) : null}
-                            </div>
+                                {card.mastery === 'unmastered' ? (
+                                    <HugeiconsIcon icon={MultiplicationSignIcon} size={12} strokeWidth={2.5} color="currentColor" />
+                                ) : null}
+                            </span>
+                            {card.favorite ? (
+                                <HugeiconsIcon className="arc-gallery__star" icon={StarIcon} size={18} fill="currentColor" aria-hidden="true" />
+                            ) : null}
+                            <FittedCopy
+                                tag="h2"
+                                className="arc-gallery__title"
+                                min={22}
+                                max={56}
+                                onFit={isActive ? setTitleSize : null}
+                                textValue={shownTitle}
+                            >
+                                {shownTitle}
+                            </FittedCopy>
+                            {!large && isActive && !hasFlipped ? (
+                                <span className="arc-gallery__face-hint" aria-hidden="true">Click or Enter to flip</span>
+                            ) : null}
                         </div>
                     )
                     const back = (
-                        <div className={`${faceClass} arc-gallery__face--back`}>
-                            <div className="arc-gallery__body">
-                                {renderedBody || 'This card has no content yet.'}
+                        <div className="arc-gallery__face arc-gallery__face--back">
+                            <div className="arc-gallery__back-head" aria-hidden="true">
+                                <span className="arc-gallery__back-tag">Answer</span>
+                                <span className="arc-gallery__back-question">{shownTitle}</span>
                             </div>
+                            <FittedCopy
+                                className="arc-gallery__body"
+                                min={16}
+                                max={32}
+                                ceiling={titleSize}
+                                isBody
+                                textValue={shownBody || 'This card has no content yet.'}
+                            >
+                                {renderedBody || 'This card has no content yet.'}
+                            </FittedCopy>
                         </div>
                     )
                     const faceNode = (
@@ -680,10 +625,12 @@ export default function ArcGallery({
                             flipOnClick={false}
                             draggable={false}
                             tilt={false}
-                            glare
-                            width={floating ? drag.origin.width : cardSize.w}
-                            height={floating ? drag.origin.height : cardSize.h}
-                            radius={16}
+                            glare={false}
+                            stiffness={220}
+                            damping={26}
+                            width={cardSize.w}
+                            height={cardSize.h}
+                            radius={24}
                             background="var(--rl-surface)"
                             color="var(--rl-ink)"
                             shadow
@@ -692,30 +639,20 @@ export default function ArcGallery({
                             className="arc-gallery__flip"
                         />
                     )
-                    const extraNode = focusExtra && isActive
-                        ? <div className="arc-gallery__extra">{focusExtra}</div>
-                        : null
                     return (
                         <div
-                            className={`arc-gallery__card${isActive ? '' : ' arc-gallery__card--behind'}`}
+                            className={`arc-gallery__card${isActive ? '' : ' arc-gallery__card--behind'}${isActive && isDragging ? ' arc-gallery__card--dragging' : ''}`}
                             key={card.id}
-                            ref={isActive ? activeCardRef : null}
-                            style={{ ...style, visibility: floating ? 'hidden' : undefined }}
+                            style={style}
                             aria-hidden={!isActive}
                         >
-                            {floating ? createPortal(
-                                <div
-                                    className={`arc-gallery__float${drag.settling ? ' arc-gallery__float--settling' : ''}`}
-                                    style={floatStyle}
-                                >
+                            {isActive ? (
+                                <motion.div className="arc-gallery__mover" style={{ x: dragX, y: dragY }}>
                                     {faceNode}
-                                    {extraNode}
-                                </div>,
-                                document.querySelector('.app-root') || document.body,
+                                </motion.div>
                             ) : (
                                 <div className="arc-gallery__mover">
                                     {faceNode}
-                                    {extraNode}
                                 </div>
                             )}
                         </div>

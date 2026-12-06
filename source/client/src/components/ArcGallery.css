@@ -11,6 +11,12 @@
     -webkit-user-select: none;
 }
 
+.arc-gallery--empty {
+    display: grid;
+    place-items: center;
+    min-height: 160px;
+}
+
 .arc-gallery__stage {
     position: absolute;
     inset: 0;
@@ -20,7 +26,7 @@
 }
 
 .arc-gallery__card {
-    --arc-face-pad: 28px;
+    --arc-face-pad: 32px;
     position: absolute;
     top: 50%;
     left: 50%;
@@ -29,14 +35,12 @@
     margin-left: -160px;
     margin-top: -220px;
     transform-style: preserve-3d;
-    will-change: transform, opacity, filter;
+    will-change: transform, opacity;
     transition:
-        transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
-        opacity 200ms ease,
-        filter 200ms ease;
+        transform var(--rl-dur-slow) var(--rl-ease-emphasized),
+        opacity var(--rl-dur-mid) var(--rl-ease-emphasized);
 }
 
-/* The file view uses a wide horizontal row. The size comes from the gallery. */
 .arc-gallery--row .arc-gallery__card {
     width: var(--row-w);
     height: var(--row-h);
@@ -44,65 +48,32 @@
     margin-top: calc(var(--row-h) / -2);
 }
 
-/* Flat layer that carries the card and the mastery buttons together. */
+.arc-gallery__card--dragging {
+    z-index: var(--rl-z-popover) !important;
+}
+
+.arc-gallery .flip-card__shadow {
+    transition: inset var(--rl-dur-mid) var(--rl-ease-standard), filter var(--rl-dur-mid) var(--rl-ease-standard);
+}
+
+.arc-gallery__card--dragging .flip-card__shadow {
+    inset: 18% 4% -16%;
+    filter: blur(28px);
+}
+
+/* Flat mover that carries the active card during pointer gestures. */
 .arc-gallery__mover {
     position: absolute;
     inset: 0;
-    transition: transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-.arc-gallery__mover--live {
-    transition: none;
-}
-
-/* The sheet behind shows a darker right edge, so the peek reads as the next card. */
-.arc-gallery__card--behind .arc-gallery__face {
-    box-shadow:
-        inset 0 1px 0 var(--rl-edge-light),
-        inset -2px 0 0 var(--rl-edge-deep),
-        0 1px 2px var(--rl-edge-deep);
+.arc-gallery__card .flip-card {
+    cursor: pointer;
 }
 
 .arc-gallery .flip-card {
-    --fc-shadow: var(--rl-ink);
-    --fc-shadow-o: 0.16;
-}
-
-.arc-gallery__float .flip-card__shadow {
-    inset: 20% 4% -16%;
-    filter: blur(30px);
-    transition: inset 220ms ease, filter 220ms ease;
-}
-
-.arc-gallery__float--settling .flip-card__shadow {
-    inset: 12% 9% -5%;
-    filter: blur(22px);
-}
-
-/* The dragged card leaves every panel and covers the page.
-   Perspective has to travel with it. Without that, the flip faces are
-   hidden by backface-visibility and only the blurred shadow remains.
-   The portal stays inside .app-root so the surface colour still applies. */
-.arc-gallery__float {
-    --arc-face-pad: 28px;
-    pointer-events: auto;
-    z-index: 100;
-    perspective: 1400px;
-}
-
-.arc-gallery__float--settling {
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.arc-gallery__float .arc-gallery__flip,
-.arc-gallery__float .flip-card {
-    width: 100%;
-    height: 100%;
-}
-
-/* The card itself does not react to the pointer, the gallery handles it. */
-.arc-gallery__card .flip-card {
-    cursor: pointer;
+    --fc-shadow: var(--rl-primary);
+    --fc-shadow-o: 0.14;
 }
 
 .arc-gallery__flip {
@@ -110,65 +81,110 @@
     height: 100%;
 }
 
-/* The front of the card: the question. */
-/* border-box keeps the padding inside the 320×440 slot. content-box plus
-   width and height of 100% would spill past the face and get clipped. */
 .arc-gallery__face {
+    position: relative;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: center;
+    align-items: stretch;
     gap: 16px;
     width: 100%;
     height: 100%;
     padding: var(--arc-face-pad);
     border: 1px solid var(--rl-line);
-    border-radius: 22px;
+    border-radius: var(--rl-radius-xl);
     background: var(--rl-surface);
     color: var(--rl-ink);
-    text-align: left;
-    box-shadow: inset 0 1px 0 var(--rl-edge-light), 0 1px 2px var(--rl-edge-deep);
+    text-align: center;
+    box-shadow: inset 0 1px 0 var(--rl-edge-light), var(--rl-shadow-card);
 }
 
-/* Room for the mastery buttons, which sit on top of the card, not in the face. */
-.arc-gallery__face--with-extra {
-    padding-bottom: calc(var(--arc-face-pad) + 44px);
+.arc-gallery__card--behind .arc-gallery__face {
+    box-shadow:
+        inset 0 1px 0 var(--rl-edge-light),
+        inset -2px 0 0 var(--rl-edge-deep),
+        0 1px 2px var(--rl-edge-deep),
+        0 14px 30px -16px var(--rl-edge-deep);
 }
 
-.arc-gallery__head {
-    display: flex;
-    align-items: flex-start;
+.arc-gallery__face--back {
+    overflow-y: auto;
+    justify-content: flex-start;
     gap: 12px;
-    min-width: 0;
+    background: var(--rl-surface-back);
+    text-align: left;
 }
 
-.arc-gallery__title {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    font-family: sans-serif;
-    font-size: 1.65rem;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--rl-ink);
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    overflow-wrap: anywhere;
-}
-
-/* The state of the card: mastered, not mastered or unmarked. */
-.arc-gallery__status {
+.arc-gallery__back-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
     flex: none;
-    width: 10px;
-    height: 10px;
-    margin-top: 9px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--rl-accent) 22%, var(--rl-line));
+}
+
+.arc-gallery__back-tag {
+    flex: none;
+    font-family: var(--rl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rl-accent);
+}
+
+.arc-gallery__back-question {
+    min-width: 0;
+    font-family: var(--rl-font-serif);
+    font-size: 0.9rem;
+    color: var(--rl-ink-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.arc-gallery__face-hint {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--rl-font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+    color: var(--rl-ink-muted);
+    opacity: 0.62;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.arc-gallery__face--back .arc-gallery__fit {
+    padding: 4px 2px 6px;
+    align-items: flex-start;
+    justify-content: flex-start;
+}
+
+/* Status indicator: color + icon shape for color-vision accessibility. */
+.arc-gallery__status {
+    position: absolute;
+    top: var(--arc-face-pad);
+    left: var(--arc-face-pad);
+    z-index: var(--rl-z-raised);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    box-sizing: border-box;
     border-radius: 50%;
     background: transparent;
+    color: var(--rl-surface);
 }
 
 .arc-gallery__status[data-mastery='mastered'] {
-    background: var(--mastery-master);
+    background: var(--rl-success);
 }
 
 .arc-gallery__status[data-mastery='unmastered'] {
@@ -176,52 +192,90 @@
 }
 
 .arc-gallery__status[data-mastery='unmarked'] {
+    width: 16px;
+    height: 16px;
+    margin: 3px;
     border: 1.5px solid var(--rl-ink-muted);
+    color: var(--rl-ink-muted);
 }
 
 .arc-gallery__star {
+    position: absolute;
+    top: var(--arc-face-pad);
+    right: var(--arc-face-pad);
+    z-index: var(--rl-z-raised);
     flex: none;
-    color: #f0a500;
+    color: var(--rl-favorite);
 }
 
-/* The back of the card: the content. */
-.arc-gallery__face--back {
+/* Front copy sits inside a padded vertical safe zone clear of corner badges. */
+.arc-gallery__fit {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 28px 12px 12px;
+    box-sizing: border-box;
+}
+
+.arc-gallery__fit--overflow {
+    align-items: flex-start;
     overflow-y: auto;
+    touch-action: pan-y;
+}
+
+.arc-gallery__title,
+.arc-gallery__body {
+    width: 100%;
+    margin: 0;
+    font-family: var(--rl-font-sans);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.arc-gallery__title {
+    font-family: var(--rl-font-serif);
+    font-weight: 500;
+    font-optical-sizing: auto;
+    line-height: 1.16;
+    letter-spacing: -0.02em;
+    color: var(--rl-ink);
+    text-align: center;
+}
+
+.arc-gallery__title[data-size='lg'] {
+    letter-spacing: -0.03em;
+}
+
+.arc-gallery__title[data-size='md'] {
+    letter-spacing: -0.015em;
+}
+
+.arc-gallery__title[data-size='sm'] {
+    letter-spacing: -0.005em;
+    line-height: 1.24;
+}
+
+.arc-gallery__body {
+    max-width: 58ch;
+    margin: 0 auto;
+    font-size: 1.05rem;
+    line-height: 1.65;
+    color: var(--rl-ink);
+    text-align: left;
+    white-space: pre-wrap;
 }
 
 .arc-gallery__body p,
 .arc-gallery__body ul {
-    margin: 0 0 0.45em;
+    margin: 0 0 0.55em;
 }
 
 .arc-gallery__body ul {
-    padding-left: 1.2em;
-}
-
-.arc-gallery__body {
-    margin: 0;
-    font-family: sans-serif;
-    font-size: 1rem;
-    line-height: 1.6;
-    color: var(--rl-ink-muted);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-/* The mastery buttons of the ordinary view sit on the card, above the flip,
-   inside the same padding as the question. They are not inside the face, so
-   the card's own button role does not take the click. */
-.arc-gallery__extra {
-    position: absolute;
-    left: var(--arc-face-pad);
-    bottom: var(--arc-face-pad);
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    max-width: calc(100% - (2 * var(--arc-face-pad)));
-    pointer-events: auto;
+    padding-left: 1.25em;
 }
 
 .arc-gallery__empty {
@@ -231,7 +285,6 @@
     text-align: center;
 }
 
-/* Narrow screens: the card takes the room it can get. */
 @media (max-width: 720px) {
     .arc-gallery:not(.arc-gallery--row) .arc-gallery__card {
         --arc-face-pad: 20px;
@@ -250,101 +303,23 @@
     }
 
     .arc-gallery__face {
-        border-radius: 18px;
-    }
-
-    .arc-gallery__title {
-        font-size: 1.3rem;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .arc-gallery__card,
-    .arc-gallery__mover,
-    .arc-gallery__float--settling,
-    .arc-gallery__float .flip-card__shadow {
-        transition: none;
-    }
-
-    .arc-gallery__float .flip-card__shadow {
-        inset: 12% 9% -5%;
-        filter: blur(22px);
-    }
-}
-
-
-/* Moss prototype: the flashcard is the hero surface. */
-.arc-gallery__card {
-    --arc-face-pad: 32px;
-    will-change: transform, opacity;
-    transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.arc-gallery .flip-card {
-    --fc-shadow: #18352e;
-    --fc-shadow-o: 0.12;
-}
-
-.arc-gallery__face {
-    border-color: var(--rl-line);
-    border-radius: var(--rl-radius-xl);
-    background: var(--rl-surface);
-    box-shadow: inset 0 1px 0 var(--rl-edge-light), 0 1px 2px rgba(24, 53, 46, 0.06), 0 20px 42px rgba(24, 53, 46, 0.10);
-}
-
-.arc-gallery__card--behind .arc-gallery__face {
-    box-shadow: inset 0 1px 0 var(--rl-edge-light), inset -2px 0 0 var(--rl-edge-deep), 0 1px 2px rgba(24, 53, 46, 0.08), 0 14px 34px rgba(24, 53, 46, 0.07);
-}
-
-.arc-gallery__title {
-    font-family: var(--rl-font-sans);
-    font-size: clamp(1.7rem, 2.4vw, 2.35rem);
-    font-weight: 650;
-    line-height: 1.08;
-    letter-spacing: -0.04em;
-    color: var(--rl-brand);
-}
-
-.arc-gallery__status[data-mastery='mastered'] {
-    background: var(--rl-success);
-}
-
-.arc-gallery__star {
-    color: var(--rl-accent);
-}
-
-.arc-gallery__body {
-    font-family: var(--rl-font-sans);
-    font-size: 1.02rem;
-    line-height: 1.65;
-    color: var(--rl-ink-soft);
-}
-
-.arc-gallery__extra .file-view__mastery-button--mastered[aria-pressed='true'] {
-    background: var(--rl-success-soft);
-    border-color: var(--rl-success);
-    color: var(--rl-success);
-}
-
-.arc-gallery__float .flip-card__shadow,
-.arc-gallery__float--settling .flip-card__shadow {
-    filter: blur(24px);
-}
-
-@media (max-width: 720px) {
-    .arc-gallery__face {
         border-radius: var(--rl-radius-lg);
     }
 
-    .arc-gallery__title {
-        font-size: 1.55rem;
+    .arc-gallery__fit {
+        padding: 24px 6px 8px;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .arc-gallery__card,
     .arc-gallery__mover,
-    .arc-gallery__float--settling {
+    .arc-gallery .flip-card__shadow {
         transition: none;
+    }
+
+    .arc-gallery__card--dragging .flip-card__shadow {
+        inset: 12% 9% -5%;
+        filter: blur(22px);
     }
 }

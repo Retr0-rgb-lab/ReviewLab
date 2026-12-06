@@ -7,18 +7,23 @@
 import assert from 'node:assert/strict'
 
 import {
+    bodySnippet,
     dayGroup,
+    flattenSearchGroups,
     groupSearchResults,
+    highlightParts,
     isSearchShortcut,
     matchesQuery,
     moveSelection,
     normalizeQuery,
     openSearchResult,
     pathLabel,
+    searchRows,
 } from '../client/src/views/searchActions.js'
+import { visibleTreeRows } from '../client/src/components/FileTree.jsx'
+import { isOverlayOpen, pushOverlay, topOverlayId } from '../client/src/overlayStack.js'
 
 import {
-    countRemoval,
     createCard,
     createFolder,
     deleteCard,
@@ -28,24 +33,23 @@ import {
     renameFolder,
     setMastery,
     updateCardBody,
-    validateName,
 } from '../client/src/views/fileActions.js'
 
 import { readApiError } from '../client/src/api.js'
-import { itemKind, newCardFocus, validateBody, validateTitle } from '../client/src/views/ZenView.jsx'
+import { newZenCard, rowKind } from '../client/src/views/ZenView.jsx'
 import { renderCardBody } from '../client/src/views/cardBody.jsx'
 import { completionRate, markedCount, rateSummary, unmasteredCards } from '../client/src/views/StatsView.jsx'
-import { cardMenuActions } from '../client/src/components/CardMenu.jsx'
 import { rowName, rowPath } from '../client/src/components/SearchPalette.jsx'
 import { masteryShare } from '../client/src/components/MasteryDial.jsx'
-import {
-    cardLayout,
-    offsetOf,
-    wrapIndex,
-    zoomName,
-    zoomValue,
-} from '../client/src/components/ArcGallery.jsx'
+import { dragStepDirection, wrapIndex } from '../client/src/components/ArcGallery.jsx'
+import { NAME_LIMIT, TITLE_LIMIT, BODY_LIMIT, codePoints, draftProblem, validateBody, validateName, validateTitle } from '../client/src/views/validation.js'
+import { ancestorChain, errorText, folderChain, mergeBodies, orderLevel, plural } from '../client/src/views/treeHelpers.js'
+import { applyOverrides, fallbackIndex, reconcileOverrides } from '../client/src/views/levelState.js'
+import { folderPath, parseFolderId, statsPath, zenPath } from '../client/src/views/routes.js'
+import { fetchDeleteImpact } from '../client/src/views/levelActions.js'
 import { calls, resetCalls } from './stubs/supabase.js'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 export const checks = []
 
@@ -144,11 +148,98 @@ check('S.11', 'opening a result of the search says what to open', () => {
         { target: 'card', cardId: 'c1', folderId: 'f1' })
 })
 
+check('S.13', 'the groups flatten in order and leave an empty group out', () => {
+    const flat = flattenSearchGroups([
+        { label: 'Today', items: [{ id: 'a' }, { id: 'b' }] },
+        { label: 'Yesterday', items: [] },
+        { label: 'Earlier', items: [{ id: 'c' }] },
+    ])
+    assert.deepEqual(flat.map((item) => item.id), ['a', 'b', 'c'])
+    assert.equal(flat.length, 3)
+    assert.deepEqual(flattenSearchGroups([]), [])
+})
+
+check('S.14', 'the root folder has no path and a card two levels down has both folders', () => {
+    const tree = {
+        folders: [
+            { id: 'root', name: 'Root', parent_id: null },
+            { id: 'middle', name: 'Middle', parent_id: 'root' },
+        ],
+        cards: [{ id: 'c1', title: 'A card', folder_id: 'middle' }],
+    }
+    const rows = searchRows(tree)
+    const root = rows.find((row) => row.id === 'root')
+    const card = rows.find((row) => row.id === 'c1')
+    assert.equal(pathLabel(root, root.ancestors), '')
+    assert.equal(pathLabel(card, card.ancestors), 'Root / Middle')
+})
+
+check('S.15', 'the rows of the tree include the root folder', () => {
+    const tree = {
+        folders: [{ id: 'root', name: 'Root', parent_id: null }],
+        cards: [],
+    }
+    const rows = searchRows(tree)
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].kind, 'folder')
+    assert.equal(rows[0].name, 'Root')
+})
+
+check('S.16', 'the day across a daylight saving change is still yesterday', () => {
+    const now = new Date(2026, 2, 30, 12, 0, 0)
+    const before = new Date(2026, 2, 29, 12, 0, 0)
+    const twoDays = new Date(2026, 2, 28, 12, 0, 0)
+    assert.equal(dayGroup(before.toISOString(), now), 'Yesterday')
+    assert.equal(dayGroup(twoDays.toISOString(), now), 'Earlier')
+})
+
+check('O.1', 'an overlay stack is last in first out and reports when it is empty', () => {
+    const release = pushOverlay('search')
+    assert.equal(isOverlayOpen(), true)
+    assert.equal(topOverlayId(), 'search')
+    const releaseSecond = pushOverlay('delete')
+    assert.equal(topOverlayId(), 'delete')
+    releaseSecond()
+    assert.equal(topOverlayId(), 'search')
+    assert.equal(isOverlayOpen(), true)
+    release()
+    assert.equal(isOverlayOpen(), false)
+    assert.equal(topOverlayId(), null)
+})
+
 check('S.12', 'a row of the palette shows the name of the item and the path above it', () => {
     assert.equal(rowName({ kind: 'folder', name: 'A folder' }), 'A folder')
     assert.equal(rowName({ kind: 'card', title: 'A card' }), 'A card')
     assert.equal(rowPath({ kind: 'card', id: 'c', title: 't', ancestors: [{ name: 'Root' }] }), 'Root')
     assert.equal(rowPath({ kind: 'folder', id: 'r', parent_id: null, ancestors: [] }), '')
+})
+
+check('S.17', 'highlightParts splits case-insensitive matches and bodySnippet extracts matching excerpts', () => {
+    assert.deepEqual(highlightParts('ReviewLab Card', 'lab'), [
+        { text: 'Review', match: false },
+        { text: 'Lab', match: true },
+        { text: ' Card', match: false },
+    ])
+    assert.deepEqual(highlightParts('ReviewLab', ''), [{ text: 'ReviewLab', match: false }])
+    assert.equal(bodySnippet('First sentence. Matching keyword sits here.', 'keyword'), 'First sentence. Matching keyword sits here.')
+    assert.equal(bodySnippet('No match here', 'zzz'), '')
+})
+
+check('U.11', 'visibleTreeRows hides children of collapsed folders while keeping expanded folders visible', () => {
+    const folders = [
+        { id: 'r', name: 'Root', parent_id: null },
+        { id: 'c', name: 'Child', parent_id: 'r' },
+    ]
+    const cards = [
+        { id: 'k1', title: 'Root card', folder_id: 'r' },
+        { id: 'k2', title: 'Child card', folder_id: 'c' },
+    ]
+    const expanded = visibleTreeRows(folders, cards, new Set())
+    assert.equal(expanded.length, 4)
+    const collapsed = visibleTreeRows(folders, cards, new Set(['r']))
+    assert.equal(collapsed.length, 1)
+    assert.equal(collapsed[0].folder.id, 'r')
+    assert.equal(collapsed[0].collapsed, true)
 })
 
 // ------------------------------------------------------------ validation
@@ -166,7 +257,7 @@ check('V.2', 'the length of a name counts code points, not units of UTF-16', () 
     assert.equal(validateName('😀'.repeat(121)).ok, false)
 })
 
-check('V.3', 'a title of the Focus view is trimmed, cannot be empty and is at most 120 characters', () => {
+check('V.3', 'a title of the zen mode is trimmed, cannot be empty and is at most 120 characters', () => {
     assert.equal(validateTitle('   ').ok, false)
     assert.equal(validateTitle('  a  ').value, 'a')
     assert.equal(validateTitle('x'.repeat(120)).ok, true)
@@ -176,7 +267,7 @@ check('V.3', 'a title of the Focus view is trimmed, cannot be empty and is at mo
     assert.match(validateTitle('x'.repeat(121)).error, /120/)
 })
 
-check('V.4', 'a body of the Focus view may be empty and is at most 4000 characters', () => {
+check('V.4', 'a body of the zen mode may be empty and is at most 4000 characters', () => {
     assert.equal(validateBody('').ok, true)
     assert.equal(validateBody('   ').value, '')
     assert.equal(validateBody('y'.repeat(4000)).ok, true)
@@ -294,11 +385,6 @@ check('U.2', 'the confirmation of a card states zero folders and one card', () =
     assert.doesNotMatch(text, /Delete this card/i)
 })
 
-check('U.3', 'the count of the confirmation counts the item itself', () => {
-    assert.deepEqual(countRemoval({ kind: 'card' }, { folderCount: 0, cardCount: 1 }), { folderCount: 0, cardCount: 1 })
-    assert.deepEqual(countRemoval({ kind: 'folder' }, { folderCount: 2, cardCount: 3 }), { folderCount: 2, cardCount: 3 })
-})
-
 check('U.4', 'the completion rate counts the marked cards over the cards of the level', () => {
     const cards = [
         { mastery: 'mastered' },
@@ -327,23 +413,17 @@ check('U.6', 'the list of the cards that are not mastered leaves the unmarked ca
 })
 
 check('U.7', 'a new card starts with the title New page, an empty body and no mark', () => {
-    const card = newCardFocus({ id: 'c1' })
+    const card = newZenCard({ id: 'c1' })
     assert.equal(card.title, 'New page')
     assert.equal(card.body, '')
     assert.equal(card.mastery, 'unmarked')
 })
 
 check('U.8', 'a row of a level is either a folder or a card', () => {
-    assert.equal(itemKind({ kind: 'folder' }), 'folder')
-    assert.equal(itemKind({ kind: 'card' }), 'card')
-    assert.equal(itemKind({ title: 'A card' }), 'card')
-    assert.equal(itemKind({ name: 'A folder' }), 'folder')
-})
-
-check('U.9', 'the card menu has Rename and Delete and no Move', () => {
-    const actions = cardMenuActions()
-    assert.deepEqual(actions.map((action) => action.label), ['Rename', 'Delete'])
-    assert.equal(actions.some((action) => /move/i.test(action.label)), false)
+    assert.equal(rowKind({ kind: 'folder' }), 'folder')
+    assert.equal(rowKind({ kind: 'card' }), 'card')
+    assert.equal(rowKind({ title: 'A card' }), 'card')
+    assert.equal(rowKind({ name: 'A folder' }), 'folder')
 })
 
 // ------------------------------------------------------------- the dial
@@ -389,64 +469,14 @@ check('G.1', 'the index of a card is wrapped in both directions', () => {
     assert.equal(wrapIndex(0, 0), 0)
 })
 
-check('G.2', 'the distance to a card is taken the short way round', () => {
-    assert.equal(offsetOf(0, 2, 5, true), -2)
-    assert.equal(offsetOf(4, 0, 5, true), -1)
-    assert.equal(offsetOf(2, 0, 5, true), 2)
-    assert.equal(offsetOf(4, 0, 5, false), 4)
-    assert.equal(offsetOf(0, 0, 1, true), 0)
-})
-
-check('G.3', 'the two zoom states have a name and a number', () => {
-    assert.equal(zoomValue('overview'), 0)
-    assert.equal(zoomValue('focused'), 1)
-    assert.equal(zoomName(0.4), 'overview')
-    assert.equal(zoomName(0.6), 'focused')
-    assert.equal(zoomName(0), 'overview')
-    assert.equal(zoomName(1), 'focused')
-    assert.equal(zoomName(zoomValue('overview')), 'overview')
-    assert.equal(zoomName(zoomValue('focused')), 'focused')
-})
-
-check('G.4', 'the card in focus stands in the middle of the arc in both zoom states', () => {
-    const focused = cardLayout(2, 2, 5, 1)
-    const overview = cardLayout(2, 2, 5, 0)
-    assert.equal(focused.distance, 0)
-    assert.equal(focused.x, overview.x)
-    assert.equal(focused.y, overview.y)
-    assert.equal(focused.z, overview.z)
-    assert.equal(focused.scale, overview.scale)
-    assert.equal(focused.opacity, overview.opacity)
-    assert.equal(overview.x, 0)
-    assert.equal(overview.y, 0)
-})
-
-check('G.5', 'in the overview a card that is far away is smaller and fainter', () => {
-    const active = cardLayout(0, 0, 5, 0)
-    const far = cardLayout(3, 0, 5, 0)
-    assert.equal(far.distance, -2)
-    assert.ok(far.scale < active.scale)
-    assert.ok(far.opacity < active.opacity)
-    assert.ok(Math.abs(far.x) > Math.abs(active.x))
-})
-
-check('G.6', 'in the focused state the cards behind peek out to the upper left', () => {
-    const active = cardLayout(0, 0, 5, 1)
-    const behind = cardLayout(1, 0, 5, 1)
-    assert.equal(active.x, 0)
-    assert.equal(active.y, 0)
-    assert.ok(behind.x < 0)
-    assert.ok(behind.y < 0)
-    assert.ok(behind.z < 0)
-    assert.equal(behind.opacity, 1)
-})
-
-check('G.7', 'the distance to a card is the same in both zoom states', () => {
-    assert.equal(cardLayout(3, 0, 5, 0).distance, cardLayout(3, 0, 5, 1).distance)
-    const only = cardLayout(0, 0, 1, 0)
-    assert.equal(only.distance, 0)
-    assert.equal(only.scale, 1)
-    assert.equal(only.opacity, 1)
+check('G.2', 'dragStepDirection follows natural drag direction and velocity flicks', () => {
+    assert.equal(dragStepDirection(-70, 0, 0, 0, 5, 56, 0.65), 1)
+    assert.equal(dragStepDirection(70, 0, 0, 0, 5, 56, 0.65), -1)
+    assert.equal(dragStepDirection(0, -70, 0, 0, 5, 56, 0.65), 1)
+    assert.equal(dragStepDirection(0, 70, 0, 0, 5, 56, 0.65), -1)
+    assert.equal(dragStepDirection(20, 10, 0.1, 0, 5, 56, 0.65), 0)
+    assert.equal(dragStepDirection(-20, 0, -0.8, 0, 5, 56, 0.65), 1)
+    assert.equal(dragStepDirection(20, 0, 0.8, 0, 5, 56, 0.65), -1)
 })
 
 // ------------------------------------------------------------- the card body
@@ -483,4 +513,222 @@ check('E.1', 'the card body shows bold, italic and a bullet, and a stray star st
     assert.equal(find(stray, 'em').length, 0)
     assert.equal(find(stray, 'strong').length, 0)
     assert.equal(textOf(stray), 'a * star')
+})
+
+// ---------------------------------------------------- the level and the tree
+
+check('T.1', 'a level is ordered by creation time, and the same time keeps the sequence number', () => {
+    const ordered = orderLevel([
+        { id: 'late', created_at: '2020-01-03T00:00:00Z', ord: 1 },
+        { id: 'second', created_at: '2020-01-01T00:00:00Z', ord: 2 },
+        { id: 'first', created_at: '2020-01-01T00:00:00Z', ord: 1 },
+    ])
+    assert.deepEqual(ordered.map((card) => card.id), ['first', 'second', 'late'])
+})
+
+check('T.2', 'a card with no usable time stays in the order and is not placed at NaN', () => {
+    const ordered = orderLevel([
+        { id: 'dated', created_at: '2020-01-02T00:00:00Z' },
+        { id: 'blank', created_at: 'not-a-date' },
+    ])
+    assert.deepEqual(ordered.map((card) => card.id), ['blank', 'dated'])
+    assert.equal(ordered.some((card) => Number.isNaN(card)), false)
+})
+
+check('T.3', 'after a card leaves, the next card takes its place, or the previous one', () => {
+    assert.equal(fallbackIndex(['a', 'c'], ['a', 'b', 'c'], 'b'), 1)
+    assert.equal(fallbackIndex(['a', 'b'], ['a', 'b', 'c'], 'c'), 1)
+    assert.equal(fallbackIndex(['a', 'b', 'c'], ['a', 'b', 'c'], 'b'), -1)
+})
+
+check('T.4', 'a mark the server has confirmed is dropped, and one it has not is kept', () => {
+    const fresh = [{ id: 'c1', mastery: 'mastered', favorite: false }]
+    const confirmed = reconcileOverrides({ c1: { mastery: 'mastered' } }, fresh)
+    assert.deepEqual(confirmed, {})
+    const pending = reconcileOverrides({ c1: { mastery: 'unmastered' } }, fresh)
+    assert.deepEqual(pending, { c1: { mastery: 'unmastered' } })
+})
+
+check('T.5', 'a local mark covers the card the server returned', () => {
+    const cards = applyOverrides(
+        [{ id: 'c1', mastery: 'unmarked', favorite: false }],
+        { c1: { mastery: 'mastered' } },
+    )
+    assert.equal(cards[0].mastery, 'mastered')
+    assert.equal(cards[0].favorite, false)
+})
+
+check('T.6', 'the body from the tree covers the body from the level', () => {
+    const merged = mergeBodies(
+        [{ id: 'c1', body: 'from the level', favorite: true }],
+        [{ id: 'c1', body: 'from the tree' }],
+    )
+    assert.equal(merged[0].body, 'from the tree')
+})
+
+check('T.7', 'a card the tree does not hold has an empty body, and favorite is a boolean', () => {
+    const merged = mergeBodies([{ id: 'c1', favorite: 1 }], [])
+    assert.equal(merged[0].body, '')
+    assert.equal(merged[0].favorite, true)
+    const empty = mergeBodies([{ id: 'c2' }], [])
+    assert.equal(empty[0].favorite, false)
+})
+
+check('T.8', 'a cycle in parent_id stops the chain', () => {
+    const folders = [
+        { id: 'a', parent_id: 'b', name: 'A' },
+        { id: 'b', parent_id: 'a', name: 'B' },
+    ]
+    const chain = folderChain(folders, 'a')
+    assert.deepEqual(chain.map((folder) => folder.id).sort(), ['a', 'b'])
+    const above = ancestorChain(folders, { id: 'a', parent_id: 'b' })
+    assert.equal(above.some((folder) => folder.id === 'a'), false)
+    assert.ok(above.length < 5)
+})
+
+check('T.9', 'one card stays singular and three cards take the plural', () => {
+    assert.equal(plural(1, 'card'), '1 card')
+    assert.equal(plural(3, 'card'), '3 cards')
+})
+
+check('U.3', 'the delete sentence is built from the counts the impact call returns', async () => {
+    resetCalls()
+    const impact = await fetchDeleteImpact('folder-1')
+    assert.equal(calls[0].name, 'api_delete_impact')
+    assert.deepEqual(calls[0].params, { p_folder: 'folder-1' })
+    assert.equal(
+        removalConfirmText(impact.folderCount, impact.cardCount),
+        'This removes 0 folders and 0 cards.',
+    )
+    assert.equal(removalConfirmText(2, 3), 'This removes 2 folders and 3 cards.')
+})
+
+check('U.10', 'an error object, an error string and an empty value each give one sentence', () => {
+    assert.equal(errorText({ message: 'The folder is gone.' }), 'The folder is gone.')
+    assert.equal(errorText('Name is required'), 'Name is required')
+    assert.equal(errorText(null, 'Something went wrong.'), 'Something went wrong.')
+})
+
+check('V.6', 'the client limits and the CHECK constraints name the same numbers', () => {
+    const schema = readFileSync(resolve(__SOURCE_DIR__, 'database', 'schema.sql'), 'utf8')
+    const numberIn = (name) => {
+        const start = schema.indexOf(`constraint ${name}`)
+        assert.ok(start >= 0, name)
+        const slice = schema.slice(start, schema.indexOf('),', start))
+        return Math.max(...slice.match(/\d+/g).map(Number))
+    }
+    assert.equal(numberIn('folders_name_length'), NAME_LIMIT)
+    assert.equal(numberIn('cards_title_length'), TITLE_LIMIT)
+    assert.equal(numberIn('cards_body_length'), BODY_LIMIT)
+    assert.equal(codePoints('é'), 1)
+    assert.equal(draftProblem({ title: '', body: '' }), 'Title is required')
+    assert.equal(validateTitle('A title').ok, true)
+    assert.equal(validateBody('').ok, true)
+    assert.equal(validateName('Notes').ok, true)
+})
+
+check('R.1', 'the three addresses are built from the folder and the card', () => {
+    assert.equal(folderPath('f1'), '/folder/f1')
+    assert.equal(folderPath('f1', 'c1'), '/folder/f1/c1')
+    assert.equal(zenPath('f1'), '/zen/f1')
+    assert.equal(zenPath('f1', 'c1'), '/zen/f1/c1')
+    assert.equal(statsPath('f1'), '/stats/f1')
+})
+
+check('R.2', 'the folder id is the same in the ordinary view, the zen mode and the statistics', () => {
+    assert.equal(parseFolderId('/folder/f1'), 'f1')
+    assert.equal(parseFolderId('/folder/f1/c1'), 'f1')
+    assert.equal(parseFolderId('/zen/f1'), 'f1')
+    assert.equal(parseFolderId('/zen/f1/c1'), 'f1')
+    assert.equal(parseFolderId('/stats/f1'), 'f1')
+})
+
+check('R.3', 'the root and an unknown address have no folder id', () => {
+    assert.equal(parseFolderId('/'), null)
+    assert.equal(parseFolderId('/settings'), null)
+    assert.equal(parseFolderId(''), null)
+})
+
+function clientFiles(dir) {
+    const found = []
+    for (const name of readdirSync(dir)) {
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) {
+            found.push(...clientFiles(path))
+        } else if (name.endsWith('.js') || name.endsWith('.jsx') || name.endsWith('.css')) {
+            found.push(path)
+        }
+    }
+    return found
+}
+
+function classTokens(source) {
+    const names = new Set()
+    const take = (raw) => {
+        const literal = String(raw).replace(/\$\{[^}]*\}/g, ' ')
+        for (const token of literal.split(/\s+/)) {
+            if (token && !token.endsWith('-')) {
+                names.add(token)
+            }
+        }
+    }
+    for (const match of source.matchAll(/className="([^"]*)"/g)) {
+        take(match[1])
+    }
+    for (const match of source.matchAll(/className=\{`([^`]*)`\}/g)) {
+        take(match[1])
+    }
+    for (const match of source.matchAll(/className=\{'([^']*)'\}/g)) {
+        take(match[1])
+    }
+    return names
+}
+
+function cssClasses(source) {
+    const names = new Set()
+    for (const match of source.matchAll(/\.([A-Za-z_][\w-]*)/g)) {
+        names.add(match[1])
+    }
+    return names
+}
+
+check('C.1', 'the empty state has its own class', () => {
+    const css = readFileSync(resolve(__SOURCE_DIR__, 'client/src/views.css'), 'utf8')
+    assert.match(css, /\.state--empty\b/)
+})
+
+check('C.2', 'the error state has its own class', () => {
+    const css = readFileSync(resolve(__SOURCE_DIR__, 'client/src/views.css'), 'utf8')
+    assert.match(css, /\.state--error\b/)
+})
+
+check('C.3', 'the file-view buttons have a background of their own', () => {
+    const css = readFileSync(resolve(__SOURCE_DIR__, 'client/src/views/FileView.css'), 'utf8')
+    assert.match(css, /\.file-view__button\b/)
+})
+
+check('C.4', 'an empty gallery has a class', () => {
+    const css = readFileSync(resolve(__SOURCE_DIR__, 'client/src/components/ArcGallery.css'), 'utf8')
+    assert.match(css, /\.arc-gallery--empty\b/)
+})
+
+check('C.5', 'every class written in the interface is defined in the style sheets', () => {
+    const root = resolve(__SOURCE_DIR__, 'client/src')
+    const files = clientFiles(root)
+    const used = new Set()
+    const defined = new Set()
+    for (const path of files) {
+        const source = readFileSync(path, 'utf8')
+        if (path.endsWith('.css')) {
+            for (const name of cssClasses(source)) {
+                defined.add(name)
+            }
+        } else {
+            for (const name of classTokens(source)) {
+                used.add(name)
+            }
+        }
+    }
+    const missing = [...used].filter((name) => !defined.has(name)).sort()
+    assert.deepEqual(missing, [], `Classes with no style: ${missing.join(', ')}`)
 })

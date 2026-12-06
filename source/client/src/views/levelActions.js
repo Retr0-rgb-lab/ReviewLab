@@ -29,15 +29,6 @@ export async function fetchLevel(folderId) {
     }
 }
 
-export async function fetchCard(cardId) {
-    // The card as it is reviewed, including its body.
-    const result = await callApi('api_get_card', { p_card: cardId })
-    if (result.error) {
-        return { error: result.error }
-    }
-    return result.data || null
-}
-
 export async function fetchTree() {
     // Every folder and every card of the tree, card bodies included, for search.
     const result = await callApi('api_list_tree')

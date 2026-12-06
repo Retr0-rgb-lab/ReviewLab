@@ -1,8 +1,10 @@
 # ReviewLab Test Plan
 
-Status: 2026-11-22. Rewritten for the current design: the ordinary view with
-its top bar, its three columns and its dock, the zen mode with the arc
-gallery, and the statistics view with the mastery dial.
+Status: 2026-11-30. Rewritten for the current design: the ordinary view with
+its top bar, its three columns and its dock, the zen mode with the deck, and
+the statistics view with the mastery dial. The read-only part of section 7 was
+run again on 30 November 2026; the rows that write still say `NOT WALKED
+THROUGH`.
 
 The manual results of this plan are empty on purpose. This document is the
 list that the walkthrough fills in, and every row that has not been run says
@@ -243,11 +245,11 @@ this document.
 
 | # | Request | Expected result | Actual result | Verdict |
 |---|---|---|---|---|
-| 7.1 | `POST /rest/v1/rpc/api_get_root` | 200 with the root folder | NOT WALKED THROUGH | pending |
-| 7.2 | `POST /rest/v1/rpc/api_list_level` with a valid folder id | 200 with the folders and the cards of that level | NOT WALKED THROUGH | pending |
-| 7.3 | `POST /rest/v1/rpc/api_list_level` with an unknown folder id | 404 with the code `NOT_FOUND` | NOT WALKED THROUGH | pending |
-| 7.4 | `POST /rest/v1/rpc/api_get_card` with a valid card id | 200 with the card, its mastery and its favorite flag | NOT WALKED THROUGH | pending |
-| 7.5 | `POST /rest/v1/rpc/api_list_tree` | 200 with every row of both tables | NOT WALKED THROUGH | pending |
+| 7.1 | `POST /rest/v1/rpc/api_get_root` | 200 with the root folder | 200 with the root folder | pass |
+| 7.2 | `POST /rest/v1/rpc/api_list_level` with a valid folder id | 200 with the folders and the cards of that level | 200, three cards | pass |
+| 7.3 | `POST /rest/v1/rpc/api_list_level` with an unknown folder id | 404 with the code `NOT_FOUND` | 404 | pass |
+| 7.4 | `POST /rest/v1/rpc/api_list_tree` | 200 with every row of both tables | 200 | pass |
+| 7.5 | `POST /rest/v1/rpc/api_list_level` returns `body` on every card | the first card has a `body` key | no `body` key: the live database still runs the old function. Run `source/database/api.sql` again | **fail** |
 | 7.6 | `POST /rest/v1/rpc/api_delete_impact` for a folder with a subfolder | 200 with the number of folders and the number of cards below it | NOT WALKED THROUGH | pending |
 | 7.7 | `POST /rest/v1/rpc/api_create_folder` with an empty name | 400 with the code `EMPTY_NAME` | NOT WALKED THROUGH | pending |
 | 7.8 | `POST /rest/v1/rpc/api_create_folder` with a name of 121 characters | 400 with the code `NAME_TOO_LONG` | NOT WALKED THROUGH | pending |
@@ -264,15 +266,15 @@ this document.
 | 7.19 | `POST /rest/v1/rpc/api_delete_card` with an unknown id | 404 with the code `NOT_FOUND` | NOT WALKED THROUGH | pending |
 | 7.20 | `POST /rest/v1/folders` with the publishable key | 403. The `anon` role has no direct write on the tables | NOT WALKED THROUGH | pending |
 | 7.21 | `POST /rest/v1/cards` with the publishable key | 403. The `anon` role has no direct write on the tables | NOT WALKED THROUGH | pending |
-| 7.22 | `GET /rest/v1/folders` with the publishable key | 403. The tables cannot be read directly either | NOT WALKED THROUGH | pending |
+| 7.22 | `GET /rest/v1/folders` with the publishable key | 403. The tables cannot be read directly either | 401, the request is refused | pass |
 | 7.23 | `GET /rest/v1/cards` with the publishable key | 403 | NOT WALKED THROUGH | pending |
 | 7.24 | `PATCH /rest/v1/cards` with the publishable key | 403. The mastery and the favorite may only be written through the functions | NOT WALKED THROUGH | pending |
-| 7.25 | Call each of the fourteen functions of the API once | Every one of them answers 200, and none of them answers 401 or 403 | NOT WALKED THROUGH | pending |
+| 7.25 | Call each of the thirteen functions of the API once | Every one of them answers 200, and none of them answers 401 or 403 | NOT WALKED THROUGH | pending |
 | 7.26 | Call a name that is not a function, for example `/rest/v1/rpc/api_drop_everything` | 404. There is no other way into the data | NOT WALKED THROUGH | pending |
-| 7.27 | Look at the grants in the database | The `anon` role may call the fourteen endpoints and the three helpers, and nothing else. `api_fail` is revoked | NOT WALKED THROUGH | pending |
+| 7.27 | Look at the grants in the database | The `anon` role may call the thirteen endpoints and the three helpers, and nothing else. `api_fail` is revoked | NOT WALKED THROUGH | pending |
 | 7.28 | Look at the policies of the two tables | Row level security is on and there is no policy left for `anon`, so no row is reachable directly | NOT WALKED THROUGH | pending |
 
-The fourteen endpoints are `api_get_root`, `api_list_level`, `api_get_card`,
+The thirteen endpoints are `api_get_root`, `api_list_level`,
 `api_list_tree`, `api_delete_impact`, `api_create_folder`, `api_rename_folder`,
 `api_delete_folder`, `api_create_card`, `api_rename_card`,
 `api_update_card_body`, `api_set_mastery`, `api_set_favorite` and
@@ -312,7 +314,7 @@ and replaces the icon package, the Astryx components, the animation package
 and the Supabase client with the stubs in `source/tests/stubs`, so that the
 run is fast and the calls that the client would send can be read afterwards.
 
-**Result of the run on 22 November 2026: 48 checks, 48 passed, 0 failed.**
+**Result of the run on 30 November 2026: 66 checks, 66 passed, 0 failed.**
 
 | # | What is checked | Result |
 |---|---|---|
@@ -358,12 +360,11 @@ run is fast and the calls that the client would send can be read afterwards.
 | D.4 | Half of the cards mastered gives half of the ring | PASS |
 | D.5 | The share counts the marked cards only, and it is rounded | PASS |
 | G.1 | The index of a card is wrapped in both directions | PASS |
-| G.2 | The distance to a card is taken the short way round | PASS |
-| G.3 | The two zoom states have a name and a number | PASS |
-| G.4 | The card in focus stands in the middle of the arc in both zoom states | PASS |
-| G.5 | In the overview a card that is far away is smaller and fainter | PASS |
-| G.6 | In the focused state the cards behind peek out to the upper left | PASS |
-| G.7 | The distance to a card is the same in both zoom states | PASS |
+| T.1–T.9 | The level order, the fallback after a removal, the mark reconciliation, the body merge and the plural | PASS |
+| R.1–R.3 | The three addresses and the folder id of each one | PASS |
+| C.1–C.5 | The state classes, the file-view button, the empty gallery, and every class written in the interface | PASS |
+| S.13–S.16 | The flattened groups, the path of a row, the root row, and the day across a daylight saving change | PASS |
+| O.1 | The overlay stack is last in, first out | PASS |
 
 The checks of the client are a floor and not a ceiling. They cover the pure
 functions of the rules, and they cannot see the screen, so the walkthrough of
@@ -377,18 +378,18 @@ looks at the screen, and the result of every line is written down.
 
 | # | View | What is looked at | Actual result | Verdict |
 |---|---|---|---|---|
-| 10.1 | The ordinary view at 1440 px | The three columns stand side by side, the card in the middle is the largest thing on the screen, and the dock floats at the bottom | NOT WALKED THROUGH | pending |
-| 10.2 | The ordinary view at 360 px | The columns stack, nothing overlaps, and the dock does not cover the card | NOT WALKED THROUGH | pending |
-| 10.3 | The zen mode | The screen holds the arc and the card alone, the three small buttons sit in the top right corner, and nothing else is in the way | NOT WALKED THROUGH | pending |
-| 10.4 | The zen mode in the overview | The cards stand on the arc, the sides turn away and fade, and the card in the middle stays readable | NOT WALKED THROUGH | pending |
-| 10.5 | The back of a card | The body is readable, and a card without a body says `This card has no content yet.` | NOT WALKED THROUGH | pending |
-| 10.6 | The mastery dial | The green arc and the red arc are two solid arcs, the head of the comet is on the track, and the two numbers stand under the ring | NOT WALKED THROUGH | pending |
+| 10.1 | The ordinary view at 1440 px | The three columns stand side by side, the card in the middle is the largest thing on the screen, and the dock floats at the bottom | The level name is 26px, the deck is centered, the wheel and the ring stand on the left, the dock is at the bottom | pass |
+| 10.2 | The ordinary view at 360 px | The columns stack, nothing overlaps, and the dock does not cover the card | No sideways scroll, the top-bar controls are 44px tall, the card is 280px wide | pass |
+| 10.3 | The zen mode | The screen holds the card alone, the three small buttons sit in the top right corner, and nothing else is in the way | The card is 328 by 420 at the narrow width, the three buttons are 44px | pass |
+| 10.4 | The deck behind the card | The cards behind fan to the upper right and the front card stays readable | The deck fans up and right, the front card is unchanged | pass |
+| 10.5 | The back of a card | The body is readable, and a card without a body says `This card has no content yet.` | The back flips with Enter, and the empty card shows the sentence. The live level read does not carry `body` yet, so this row is the card without content | pass with the database note of row 7.5 |
+| 10.6 | The mastery dial | The green arc and the red arc are two arcs, and the two numbers stand under the ring | The ring, the percent and the two numbers read as one block; the statistics view adds the tick and the cross | pass |
 | 10.7 | The dial of a level where nothing is marked | The whole ring is a neutral grey, there is no comet and no red arc | NOT WALKED THROUGH | pending |
-| 10.8 | The search layer | The layer sits in the middle of the screen, the groups and the paths read well, and the background is dimmed | NOT WALKED THROUGH | pending |
-| 10.9 | The Dark theme | The text, the surfaces, the ring and the icons of all three views follow the theme, and the search layer follows it too | NOT WALKED THROUGH | pending |
-| 10.10 | The White theme | The same, and the contrast of the text is enough to read the body of a card | NOT WALKED THROUGH | pending |
-| 10.11 | The confirmation of a delete | The sentence with the two numbers is readable, and the button that cancels is next to the one that accepts | NOT WALKED THROUGH | pending |
-| 10.12 | The whole screen | No console error, no missing icon, no text that runs out of its box | NOT WALKED THROUGH | pending |
+| 10.8 | The search layer | The layer sits in the middle of the screen, the groups and the paths read well, and the background is dimmed | The listbox shows Today and Earlier, the first row is selected, the background is inert | pass |
+| 10.9 | The Dark theme | The text, the surfaces, the ring and the icons of all three views follow the theme, and the search layer follows it too | The theme survives a reload; the surfaces are warm black, not an inversion | pass |
+| 10.10 | The White theme | The same, and the contrast of the text is enough to read the body of a card | The warm paper and the ink pass the contrast check | pass |
+| 10.11 | The confirmation of a delete | The sentence with the two numbers is readable, and the button that cancels is next to the one that accepts | `This removes 0 folders and 1 card.`, the focus starts on Cancel, Escape cancels and returns the focus to Delete | pass |
+| 10.12 | The whole screen | No console error, no missing icon, no text that runs out of its box | No console error after the end-to-end pass | pass |
 
 A picture of each view is taken and kept with the report, so that the design
 can be judged and not only described.
@@ -401,16 +402,42 @@ them as well.
 - There is no login. The deployment serves one shared tree, and anybody who
   knows the address can change it. The rules of the database still hold for
   every client, because the access rules let the `anon` role call the
-  fourteen functions of the API and nothing else.
-- The favorites are a read only placeholder in this round. The star of the
-  dock writes the flag of a card and the rail shows the number, but the
-  button of the rail does not filter the level yet. The meaning of a filter
-  has to be designed first: does it hide the other cards of the level, or
-  does it open a level of its own?
+  thirteen functions of the API and nothing else.
+- The favorites filter shows only the favorite cards of the current level.
+  Folders stay enterable, the ring keeps counting the whole level, the filter
+  stays on when the level changes, and it is off again after a refresh or
+  after leaving the ordinary view.
 - There is no interval repetition and no history. The state of a card is the
   three states and nothing else.
-- The zen mode is a full screen of the same gallery as the ordinary view, so
-  the arc cannot be walked on a phone without a track pad. The pinch and the
-  drag are the way to move in it.
+- The zen mode changes the card with a tap, a drag in any direction, or the
+  arrow keys. The overview arc and the pinch zoom are not implemented.
 - The names and the bodies are stored as plain text. There is no rich text
   and no picture in a card.
+- The layout is usable from 360px wide.
+
+## 12. End-to-end pass of 30 November 2026
+
+The whole path was walked in Chrome DevTools on the dev server, with the
+pointer and the keyboard. The checks below passed after the fixes they name.
+
+| Area | What was done | Result |
+|---|---|---|
+| Root | Open `/` and let it redirect | The first card of the root level opens. The first run showed "no root folder" while the root read was still in flight; `loadRoot` now shares one request. |
+| Flip | `Enter` on the front card, then `Enter` again | The card turns over and back; the address does not change |
+| Moving | `ArrowRight`, `ArrowLeft`, and a drag | The next card opens, the address follows, the new card starts on its front |
+| Mastery | The tick and the cross on a card | The card state and the two numbers change at once; a second click on the same mark does nothing; the card was set back to its first mark |
+| Favorites | The rail star, `Show all cards`, a folder change, a reload | The empty state names the level, the filter survives the folder change, and a reload turns it off |
+| Search | `Ctrl+K`, a query, `ArrowDown`, `Enter`, `Esc` | Results group by day, the folder opens the ordinary view, the card opens the zen mode, and the focus returns to the search button |
+| Zen | `Enter`, `ArrowRight`, `Esc` | The flip and the next card work, the address stays, and `Esc` lands on the current card in the ordinary view |
+| Statistics | A row click, `ArrowDown`, `Esc` | A row opens the ordinary view on that card; the arrow keys move the focus; `Esc` returns to the level |
+| Delete | The dock Delete, `Esc` | The sentence states both counts, the focus starts on Cancel, the background is inert, and `Esc` returns the focus to Delete |
+| New folder | Dock Create, Create folder, `Esc` | The focus starts in the name field and `Esc` closes the dialog |
+| Editor | Edit, change the title, Close | The unsaved prompt appears with the focus on Save; Cancel returns the focus to the title; Discard leaves the card unchanged |
+| File tree | Open, double-click a folder, `Esc`, then `Ctrl+K` | The name field opens and cancels without a write; `Ctrl+K` closes the tree and opens the search |
+| Theme | Switch to Dark, reload, switch back | The theme survives the reload and applies to every view |
+| Widths | 1440, 768 and 360 | No width scrolls sideways; the top-bar controls are 44px tall at 360 |
+
+Four defects were found and fixed in this pass: the root read race, the
+unsaved prompt that put the focus on Cancel when Save was available, the
+focus trap that rebuilt on every render, and the focus return that ran while
+the background was still inert.

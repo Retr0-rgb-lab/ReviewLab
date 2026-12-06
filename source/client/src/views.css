@@ -1,74 +1,134 @@
 /*
  * Styles for the application frame, the delete confirmation dialog, the
- * empty and error states and the host of the search layer.
+ * empty, skeleton, offline and error states and the host of the search layer.
  *
- * The three views draw their own layout in FileView.css, ZenView.css and
- * StatsView.css. What lives here is what the application itself needs: the
- * theme variables of the two themes, the message of a failed call, the
- * states of a level without content and the confirmation of a delete.
- *
- * The search palette draws its own screen and its own panel in
- * SearchPalette.css. The only class here that belongs to the search layer is
- * "search-layer__host", which holds it above the shell.
+ * Warm paper tokens live on .app-root and .app-root--dark so every view and
+ * overlay shares one cohesive palette.
  */
 
 .app-root {
-    /* Warm paper. The page is the desk. Cards and panels use --rl-surface. */
     --rl-canvas: #f3eee6;
     --rl-surface: #fffdf8;
+    --rl-surface-back: color-mix(in srgb, var(--rl-surface) 92%, var(--rl-canvas));
     --rl-surface-raised: #e7e0d4;
+    --rl-surface-subtle: var(--rl-surface-raised);
+    --rl-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.17 0 0 0 0 0.15 0 0 0 0 0.12 0 0 0 0.032 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
     --rl-ink: #2c261e;
-    --rl-ink-muted: #6e6458;
+    --rl-ink-muted: #675d51;
+    --rl-ink-soft: var(--rl-ink-muted);
     --rl-line: rgba(44, 38, 30, 0.14);
+    --rl-line-strong: #9c9182;
     --rl-accent: #b4532a;
-    --rl-danger: #b9382b;
-    --rl-scrim: rgba(44, 38, 30, 0.32);
+    --rl-accent-soft: color-mix(in srgb, var(--rl-accent) 16%, var(--rl-surface));
+    --rl-primary: #2c261e;
+    --rl-danger: #c04032;
+    --rl-danger-soft: color-mix(in srgb, var(--rl-danger) 12%, var(--rl-surface));
+    --rl-favorite: #b57a06;
+    --rl-scrim: rgba(61, 50, 38, 0.32);
     --rl-edge-light: rgba(255, 252, 247, 0.95);
     --rl-edge-deep: rgba(44, 38, 30, 0.28);
     --rl-shadow: 0 1px 2px rgba(44, 38, 30, 0.14), 0 22px 44px -20px rgba(44, 38, 30, 0.34);
+    --rl-shadow-card: var(--rl-shadow);
     --rl-shadow-lift: 0 1px 2px rgba(44, 38, 30, 0.08), 0 36px 60px -16px rgba(44, 38, 30, 0.22);
-    --mastery-master: #2f6f45;
-    --mastery-not-mastered: #b9382b;
-    --search-layer-surface: #fffdf8;
-    --search-layer-text: #2c261e;
+    --rl-shadow-popover: 0 8px 28px rgba(44, 38, 30, 0.12), 0 2px 6px rgba(44, 38, 30, 0.06);
+    --rl-shadow-dialog: 0 18px 48px rgba(44, 38, 30, 0.16), 0 4px 12px rgba(44, 38, 30, 0.08);
+    --mastery-master: #256038;
+    --mastery-not-mastered: #c04032;
+    --rl-success: var(--mastery-master);
+    --rl-success-soft: color-mix(in srgb, var(--mastery-master) 14%, var(--rl-surface));
+    --rl-warning: var(--rl-accent);
+    --rl-warning-soft: color-mix(in srgb, var(--rl-accent) 14%, var(--rl-surface));
+    --rl-focus-ring: 0 0 0 3px color-mix(in srgb, var(--rl-accent) 28%, transparent);
+    --rl-font-serif: "Newsreader", Georgia, "Songti SC", "Noto Serif SC", serif;
+    --rl-font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+    --rl-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --rl-radius-sm: 8px;
+    --rl-radius-md: 12px;
+    --rl-radius-lg: 18px;
+    --rl-radius-xl: 24px;
+    --rl-radius-pill: 999px;
+    --rl-tap-min: 44px;
+    --rl-dur-fast: 120ms;
+    --rl-dur-mid: 180ms;
+    --rl-dur-slow: 320ms;
+    --rl-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --rl-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+    --rl-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+    --rl-z-base: 0;
+    --rl-z-raised: 10;
+    --rl-z-dock: 40;
+    --rl-z-scrim: 50;
+    --rl-z-popover: 60;
+    --rl-z-palette: 70;
+    --rl-z-tree: 75;
+    --rl-z-dialog: 80;
+    --rl-z-toast: 100;
 
     min-height: 100vh;
-    background: var(--rl-canvas);
+    background-color: var(--rl-canvas);
+    background-image: var(--rl-grain);
+    background-size: 220px 220px;
     color: var(--rl-ink);
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--rl-font-sans);
 }
 
 .app-root--dark {
     --rl-canvas: #1a1612;
     --rl-surface: #262119;
+    --rl-surface-back: color-mix(in srgb, var(--rl-surface) 88%, var(--rl-canvas));
     --rl-surface-raised: #312a22;
+    --rl-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.94 0 0 0 0 0.91 0 0 0 0.036 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
     --rl-ink: #f6f1e8;
     --rl-ink-muted: #b6ab9e;
     --rl-line: rgba(246, 241, 232, 0.16);
+    --rl-line-strong: #80776c;
     --rl-accent: #e4b07a;
-    --rl-danger: #f0a094;
+    --rl-primary: #f6f1e8;
+    --rl-danger: #e08070;
+    --rl-danger-soft: color-mix(in srgb, var(--rl-danger) 14%, var(--rl-surface));
+    --rl-favorite: #f0a500;
     --rl-scrim: rgba(0, 0, 0, 0.55);
     --rl-edge-light: rgba(246, 241, 232, 0.08);
     --rl-edge-deep: rgba(0, 0, 0, 0.55);
     --rl-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 22px 44px -18px rgba(0, 0, 0, 0.62);
+    --rl-shadow-card: var(--rl-shadow);
     --rl-shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.35), 0 40px 64px -14px rgba(0, 0, 0, 0.5);
+    --rl-shadow-popover: 0 10px 30px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.18);
+    --rl-shadow-dialog: 0 20px 52px rgba(0, 0, 0, 0.42), 0 4px 14px rgba(0, 0, 0, 0.22);
     --mastery-master: #86d4a4;
-    --mastery-not-mastered: #f0a094;
-    --search-layer-surface: #262119;
-    --search-layer-text: #f6f1e8;
+    --mastery-not-mastered: #e08070;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 /* The message of a failed call. It stays until the next action succeeds. */
 .app-error {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    z-index: var(--rl-z-toast);
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 12px;
+    width: min(560px, calc(100% - 24px));
+    margin: 0;
     padding: 10px 12px;
     border: 1px solid var(--rl-danger);
-    border-radius: 10px;
-    background: var(--rl-surface-raised);
+    border-radius: var(--rl-radius-md);
+    background: var(--rl-danger-soft);
     color: var(--rl-danger);
+    box-shadow: var(--rl-shadow);
+    transform: translate3d(-50%, 0, 0);
 }
 
 .app-error__message {
@@ -77,28 +137,56 @@
 }
 
 .app-error__dismiss {
+    min-height: 36px;
     border: 1px solid currentColor;
     border-radius: 999px;
     background: transparent;
     color: inherit;
-    padding: 2px 10px;
+    padding: 4px 12px;
     cursor: pointer;
+    transition: transform var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
-/*
- * The search layer covers the whole shell. The palette draws its own screen
- * and its own panel in SearchPalette.css, so the host here only holds it. The
- * two theme variables are the ones the palette reads.
- */
+.app-error__dismiss:active {
+    transform: scale(0.96);
+}
+
+.app-offline {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    z-index: calc(var(--rl-z-toast) - 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: min(460px, calc(100% - 24px));
+    padding: 8px 14px;
+    border: 1px solid var(--rl-line-strong);
+    border-radius: var(--rl-radius-pill);
+    background: var(--rl-surface);
+    color: var(--rl-ink-muted);
+    font-size: 0.85rem;
+    box-shadow: var(--rl-shadow-popover);
+    transform: translate3d(-50%, 0, 0);
+}
+
 .search-layer__host {
     display: contents;
 }
 
-/* The delete confirmation sits above the search layer. */
+.search-layer__scrim,
+.confirm-layer__scrim,
+.file-view__prompt-layer__scrim {
+    position: absolute;
+    inset: 0;
+}
+
+/* The delete confirmation sits above the search layer and the file tree. */
 .confirm-layer {
     position: fixed;
     inset: 0;
-    z-index: 60;
+    z-index: var(--rl-z-dialog);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -107,12 +195,14 @@
 }
 
 .confirm-dialog {
+    position: relative;
+    z-index: 1;
     width: min(440px, 100%);
     padding: 20px;
     background: var(--rl-surface);
     border: 1px solid var(--rl-line);
-    border-radius: 12px;
-    box-shadow: var(--rl-shadow);
+    border-radius: var(--rl-radius-xl);
+    box-shadow: var(--rl-shadow-dialog);
 }
 
 .confirm-dialog__title {
@@ -132,12 +222,18 @@
 }
 
 .confirm-dialog__button {
+    min-height: 40px;
     border: 1px solid var(--rl-line);
     border-radius: 999px;
     background: var(--rl-surface-raised);
     color: inherit;
     padding: 6px 16px;
     cursor: pointer;
+    transition: transform var(--rl-dur-fast) var(--rl-ease-standard);
+}
+
+.confirm-dialog__button:active {
+    transform: scale(0.96);
 }
 
 .confirm-dialog__button--danger {
@@ -146,19 +242,93 @@
     color: var(--rl-canvas);
 }
 
-/* Empty and error states. */
+/* Empty, error, loading, filtered and skeleton states. */
 .state {
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 24px;
+    border-radius: var(--rl-radius-md);
+}
+
+.state--empty {
     border: 1px dashed var(--rl-line);
-    border-radius: 12px;
+}
+
+.state--error {
+    border: 1px solid var(--rl-danger);
+}
+
+.state--loading {
+    border: 0;
+}
+
+.state--filtered {
+    align-items: center;
+    text-align: center;
+    border: 1px solid var(--rl-line);
+    background: var(--rl-surface);
+}
+
+.state--skeleton {
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    min-height: 280px;
+    padding: 32px 24px;
+}
+
+.state__skeleton-card {
+    width: min(460px, 100%);
+    height: 260px;
+    padding: 28px;
+    box-sizing: border-box;
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-xl);
+    background: var(--rl-surface);
+    box-shadow: var(--rl-shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+}
+
+.state__skeleton-line {
+    width: 68%;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--rl-surface-raised);
+    animation: rl-skeleton-pulse 1.5s var(--rl-ease-standard) infinite;
+}
+
+.state__skeleton-line--short {
+    width: 42%;
+    height: 14px;
+}
+
+@keyframes rl-skeleton-pulse {
+    0%, 100% {
+        opacity: 0.45;
+    }
+    50% {
+        opacity: 0.9;
+    }
+}
+
+.state__illustration {
+    display: block;
+    width: 72px;
+    height: 52px;
+    margin: 0 auto 4px;
+    color: var(--rl-line-strong);
 }
 
 .state__title {
     margin: 0;
-    font-size: 1.05rem;
+    font-family: var(--rl-font-serif);
+    font-size: 1.15rem;
+    font-weight: 500;
 }
 
 .state__text {
@@ -171,145 +341,10 @@
     color: var(--rl-ink-muted);
 }
 
-/* Narrow screens. The padding of the shell is smaller, so that a view stays
-   readable from 360px wide. The selectors are more specific than the ones in
-   index.css, so they hold whichever file is read first. */
-@media (max-width: 720px) {
-    .app-shell .app-shell__content {
-        padding: 12px;
-    }
-}
-
-
-/* -------------------------------------------------------------------------
-   2026-11-27 Moss prototype
-   A pale paper canvas, deep ink-green decisions and quiet elevation.
-   This layer intentionally preserves the existing interaction contracts.
-   ------------------------------------------------------------------------- */
-.app-root {
-    --rl-canvas: #f6f7f2;
-    --rl-surface: #ffffff;
-    --rl-surface-subtle: #eef1ea;
-    --rl-surface-raised: #ffffff;
-    --rl-ink: #18352e;
-    --rl-ink-soft: #4d625a;
-    --rl-ink-muted: #7c8b83;
-    --rl-brand: #18352e;
-    --rl-brand-hover: #245447;
-    --rl-brand-pressed: #102a24;
-    --rl-accent: #b9874c;
-    --rl-accent-soft: #f2e7d5;
-    --rl-success: #34745a;
-    --rl-success-soft: #e2efe7;
-    --rl-warning: #b9783e;
-    --rl-warning-soft: #f7e9d9;
-    --rl-danger: #a94b49;
-    --rl-danger-soft: #f5e1df;
-    --rl-line: #dce3dc;
-    --rl-line-strong: #c7d2c9;
-    --rl-focus-ring: 0 0 0 3px rgba(185, 135, 76, 0.24);
-    --rl-edge-light: rgba(255, 255, 255, 0.92);
-    --rl-edge-deep: rgba(24, 53, 46, 0.16);
-    --rl-shadow: 0 1px 2px rgba(24, 53, 46, 0.05), 0 12px 34px rgba(24, 53, 46, 0.08);
-    --rl-shadow-lift: 0 2px 4px rgba(24, 53, 46, 0.06), 0 24px 56px rgba(24, 53, 46, 0.12);
-    --rl-shadow-popover: 0 8px 28px rgba(24, 53, 46, 0.12), 0 2px 6px rgba(24, 53, 46, 0.06);
-    --rl-shadow-dialog: 0 18px 48px rgba(24, 53, 46, 0.16), 0 4px 12px rgba(24, 53, 46, 0.08);
-    --rl-font-sans: "SF Pro Display", "Segoe UI Variable", "Avenir Next", "PingFang SC", system-ui, sans-serif;
-    --rl-radius-sm: 8px;
-    --rl-radius-md: 12px;
-    --rl-radius-lg: 18px;
-    --rl-radius-xl: 24px;
-    --rl-z-dock: 40;
-    --rl-z-popover: 60;
-    --rl-z-dialog: 80;
-    --rl-z-toast: 100;
-    font-family: var(--rl-font-sans);
-    letter-spacing: -0.01em;
-}
-
-.app-root--dark {
-    --rl-canvas: #171d19;
-    --rl-surface: #202a24;
-    --rl-surface-subtle: #29372f;
-    --rl-surface-raised: #29372f;
-    --rl-ink: #eef4ee;
-    --rl-ink-soft: #c2d0c6;
-    --rl-ink-muted: #93a69a;
-    --rl-brand: #b8d9c2;
-    --rl-brand-hover: #d3ead8;
-    --rl-brand-pressed: #8fbea0;
-    --rl-accent: #e4b07a;
-    --rl-accent-soft: #45372a;
-    --rl-success: #86d4a4;
-    --rl-success-soft: #233d2d;
-    --rl-warning: #f0bc83;
-    --rl-warning-soft: #463325;
-    --rl-danger: #f0a094;
-    --rl-danger-soft: #452b2b;
-    --rl-line: rgba(238, 244, 238, 0.15);
-    --rl-line-strong: rgba(238, 244, 238, 0.24);
-    --rl-focus-ring: 0 0 0 3px rgba(228, 176, 122, 0.24);
-    --rl-edge-light: rgba(255, 255, 255, 0.08);
-    --rl-edge-deep: rgba(0, 0, 0, 0.34);
-    --rl-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 14px 34px rgba(0, 0, 0, 0.22);
-    --rl-shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.24), 0 24px 56px rgba(0, 0, 0, 0.3);
-    --rl-shadow-popover: 0 10px 30px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.18);
-    --rl-shadow-dialog: 0 20px 52px rgba(0, 0, 0, 0.42), 0 4px 14px rgba(0, 0, 0, 0.22);
-}
-
 .app-root button,
 .app-root input,
 .app-root textarea {
     font-family: inherit;
-}
-
-.app-root button:focus-visible,
-.app-root input:focus-visible,
-.app-root textarea:focus-visible {
-    outline: 2px solid var(--rl-focus, var(--rl-accent));
-    outline-offset: 3px;
-    box-shadow: var(--rl-focus-ring);
-}
-
-.app-error {
-    border-color: color-mix(in srgb, var(--rl-danger) 38%, var(--rl-line));
-    border-radius: var(--rl-radius-md);
-    background: var(--rl-danger-soft);
-    box-shadow: var(--rl-shadow);
-}
-
-.confirm-layer,
-.file-view__prompt-layer {
-    background: color-mix(in srgb, var(--rl-ink) 34%, transparent);
-}
-
-.confirm-dialog,
-.file-view__prompt {
-    border-color: var(--rl-line);
-    border-radius: var(--rl-radius-xl);
-    box-shadow: var(--rl-shadow-dialog);
-}
-
-.confirm-dialog__button--danger {
-    background: var(--rl-danger);
-    border-color: var(--rl-danger);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        scroll-behavior: auto !important;
-    }
-}
-
-
-/* -------------------------------------------------------------------------
-   Moss refinement: control alignment and scrollbar hierarchy
-   ------------------------------------------------------------------------- */
-.app-root button,
-.app-root input,
-.app-root textarea {
     box-sizing: border-box;
 }
 
@@ -317,12 +352,26 @@
     vertical-align: middle;
 }
 
+.app-root button:focus-visible,
+.app-root input:focus-visible,
+.app-root textarea:focus-visible {
+    outline: 2px solid var(--rl-accent);
+    outline-offset: 3px;
+    box-shadow: var(--rl-focus-ring);
+}
+
+@media (max-width: 720px) {
+    .app-shell .app-shell__content {
+        padding: 12px;
+    }
+}
+
 /* Keep secondary scroll containers quiet; the content remains scrollable. */
 .app-root .stats-view__list,
 .app-root .arc-gallery__face--back,
 .app-root .edit-board {
     scrollbar-width: thin;
-    scrollbar-color: rgba(24, 53, 46, 0.18) transparent;
+    scrollbar-color: color-mix(in srgb, var(--rl-ink) 20%, transparent) transparent;
 }
 
 .app-root .stats-view__list::-webkit-scrollbar,
@@ -343,26 +392,43 @@
 .app-root .edit-board::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
-    background: rgba(24, 53, 46, 0.18);
+    background: color-mix(in srgb, var(--rl-ink) 20%, transparent);
     background-clip: padding-box;
 }
 
 .app-root .stats-view__list::-webkit-scrollbar-thumb:hover,
 .app-root .arc-gallery__face--back::-webkit-scrollbar-thumb:hover,
 .app-root .edit-board::-webkit-scrollbar-thumb:hover {
-    background: rgba(24, 53, 46, 0.30);
+    background: color-mix(in srgb, var(--rl-ink) 32%, transparent);
     background-clip: padding-box;
 }
 
 .app-root--dark .stats-view__list,
 .app-root--dark .arc-gallery__face--back,
 .app-root--dark .edit-board {
-    scrollbar-color: rgba(238, 244, 238, 0.24) transparent;
+    scrollbar-color: color-mix(in srgb, var(--rl-ink) 26%, transparent) transparent;
 }
 
 .app-root--dark .stats-view__list::-webkit-scrollbar-thumb,
 .app-root--dark .arc-gallery__face--back::-webkit-scrollbar-thumb,
 .app-root--dark .edit-board::-webkit-scrollbar-thumb {
-    background: rgba(238, 244, 238, 0.24);
+    background: color-mix(in srgb, var(--rl-ink) 26%, transparent);
     background-clip: padding-box;
+}
+
+/* The motion is a comfort, never a requirement. The paper keeps its edges. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .state__skeleton-line {
+        animation: none;
+        opacity: 0.65;
+    }
 }

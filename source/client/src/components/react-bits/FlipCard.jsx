@@ -131,7 +131,7 @@ export default function FlipCard({
   }, [disabled]);
 
   const onPointerDown = e => {
-    if (disabled || e.button !== 0 || grip.current) return;
+    if (disabled || (!draggable && !flipOnClick) || e.button !== 0 || grip.current) return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}

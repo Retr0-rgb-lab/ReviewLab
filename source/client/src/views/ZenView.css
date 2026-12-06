@@ -1,40 +1,36 @@
 /*
- * Zen mode: the whole screen belongs to the arc gallery.
- *
- * The view lies over the application, so the shell of the other views is not
- * visible. Only the gallery and the three small buttons in the top right
- * corner are drawn.
- *
- * The colours come from the application theme. This view stays inside that
- * frame, so it does not keep a second copy of the palette.
+ * Zen mode: quiet focus using the shared warm-paper palette.
  */
 
 .zen-view {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: var(--rl-z-dock);
     overflow: hidden;
-    background: var(--rl-canvas);
+    background-color: var(--rl-canvas);
+    background-image: var(--rl-grain);
+    background-size: 220px 220px;
     color: var(--rl-ink);
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--rl-font-sans);
 }
 
-/* The gallery fills the screen. */
 .zen-view__stage {
     position: absolute;
     inset: 0;
 }
 
-/*
- * The three small buttons of the corner. They stay faint, so they do not break
- * the quiet of the gallery, and they come back to full contrast under the
- * pointer and under the keyboard.
- */
+.zen-view__marks {
+    position: absolute;
+    inset: 0;
+    z-index: var(--rl-z-base);
+    pointer-events: none;
+}
+
 .zen-view__controls {
     position: absolute;
-    top: 16px;
-    right: 16px;
-    z-index: 5;
+    top: 22px;
+    right: 22px;
+    z-index: var(--rl-z-raised);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -44,21 +40,31 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: var(--rl-tap-min);
+    height: var(--rl-tap-min);
     padding: 0;
     border: 1px solid var(--rl-line);
-    border-radius: 50%;
+    border-radius: var(--rl-radius-md);
     background: var(--rl-surface);
     color: var(--rl-ink);
-    opacity: 0.55;
+    box-shadow: var(--rl-shadow-popover);
+    opacity: 0.78;
     cursor: pointer;
-    transition: opacity 120ms ease-out;
+    transition:
+        transform var(--rl-dur-mid) var(--rl-ease-emphasized),
+        opacity var(--rl-dur-mid) var(--rl-ease-emphasized),
+        background-color var(--rl-dur-mid) var(--rl-ease-emphasized);
 }
 
 .zen-view__button:hover,
 .zen-view__button:focus-visible {
     opacity: 1;
+    background: var(--rl-surface-subtle);
+    transform: translateY(-1px);
+}
+
+.zen-view__button:active {
+    transform: scale(0.95);
 }
 
 .zen-view__button:focus-visible {
@@ -66,13 +72,11 @@
     outline-offset: 2px;
 }
 
-/* The mark of the theme button. It takes the colour of the button. */
 .zen-view__mark {
     display: block;
     color: inherit;
 }
 
-/* The message of a level that is still loading or that could not be read. */
 .zen-view__message {
     position: absolute;
     inset: 0;
@@ -85,72 +89,22 @@
     text-align: center;
 }
 
-/* Narrow screens: the buttons are a little larger, so a finger finds them. */
-@media (max-width: 480px) {
-    .zen-view__controls {
-        top: 12px;
-        right: 12px;
-        gap: 6px;
-    }
-
-    .zen-view__button {
-        width: 36px;
-        height: 36px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .zen-view__button {
-        transition: none;
-    }
-}
-
-
-/* Moss prototype: quiet focus, same paper system as the ordinary view. */
-.zen-view {
-    background: var(--rl-canvas);
-    font-family: var(--rl-font-sans);
-}
-
-.zen-view__controls {
-    top: 22px;
-    right: 22px;
-    gap: 8px;
-}
-
-.zen-view__button {
-    width: 36px;
-    height: 36px;
-    border-color: var(--rl-line);
-    border-radius: var(--rl-radius-md);
-    background: var(--rl-surface);
-    color: var(--rl-brand);
-    box-shadow: 0 1px 2px rgba(24, 53, 46, 0.06);
-    opacity: 0.72;
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.zen-view__button:hover,
-.zen-view__button:focus-visible {
-    opacity: 1;
-    background: var(--rl-surface-subtle);
-    transform: translateY(-1px);
-}
-
 @media (max-width: 480px) {
     .zen-view__controls {
         top: 14px;
         right: 14px;
-    }
-
-    .zen-view__button {
-        width: 40px;
-        height: 40px;
+        gap: 6px;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .zen-view__button {
         transition: none;
+    }
+
+    .zen-view__button:hover,
+    .zen-view__button:focus-visible,
+    .zen-view__button:active {
+        transform: none;
     }
 }

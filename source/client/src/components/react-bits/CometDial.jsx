@@ -85,6 +85,8 @@ export default function CometDial({
   const [dragging, setDragging] = useState(false);
   const svgRef = useRef(null);
   const litRef = useRef(null);
+  const litWallRef = useRef(null);
+  const sheenRef = useRef(null);
   const headRef = useRef(null);
   const comet = useRef([]);
   const figure = useRef(null);
@@ -164,7 +166,10 @@ export default function CometDial({
     const dir = Math.sign(v) || 1;
     const f = clamp((r - min) / range, 0, 1);
     const ang = start + f * sweep;
-    if (litRef.current) litRef.current.setAttribute('d', f > 0.0005 ? arcPath(start, ang) : '');
+    const litPath = f > 0.0005 ? arcPath(start, ang) : '';
+    if (litRef.current) litRef.current.setAttribute('d', litPath);
+    if (litWallRef.current) litWallRef.current.setAttribute('d', litPath);
+    if (sheenRef.current) sheenRef.current.setAttribute('d', litPath);
     if (headRef.current) {
       const [cx, cy] = pointAt(ang);
       headRef.current.setAttribute('cx', cx.toFixed(3));
@@ -381,8 +386,11 @@ export default function CometDial({
         onPointerDown={down}
         onKeyDown={key}
       >
+        <path className="comet-dial__wall" d={arcPath(start, end)} strokeWidth={thickness + 1.4} transform="translate(1.5 3.6)" />
+        <path ref={litWallRef} className="comet-dial__lit-wall" strokeWidth={thickness + 0.6} transform="translate(1.2 3.1)" />
         <path className="comet-dial__track" d={arcPath(start, end)} strokeWidth={thickness} />
         <path ref={litRef} className="comet-dial__lit" strokeWidth={thickness} />
+        <path ref={sheenRef} className="comet-dial__sheen" strokeWidth={Math.max(1.4, thickness * 0.22)} transform="translate(-0.5 -1.15)" />
         <g className="comet-dial__comet">
           {Array.from({ length: K }, (_, j) => (
             <path

@@ -5,12 +5,16 @@
 // mastered. The completion rate below it uses the other denominator: the cards
 // of the whole level.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { HugeiconsIcon } from '@hugeicons/react'
-import { Search01Icon } from '@hugeicons/core-free-icons'
 import MasteryDial from '../components/MasteryDial.jsx'
-import { fetchTree } from './levelActions.js'
+import EmptyCardMark from '../components/EmptyCardMark.jsx'
+import FileTree from '../components/FileTree.jsx'
+import TopBar from '../components/TopBar.jsx'
+import { folderPath } from './routes.js'
+import { loadLevel, loadTree, useLevel, useTree } from '../dataStore.js'
+import { useTreePanel } from './useTreePanel.js'
+import { ancestorChain, orderLevel } from './treeHelpers.js'
 import './StatsView.css'
 
 // A card counts as marked when it is mastered or not mastered. An unmarked card is not a mistake.
@@ -37,20 +41,12 @@ export function rateSummary(cards) {
     return `${completionRate(cards)}% (${markedCount(cards)} of ${cards.length} cards marked)`
 }
 
-function byCreated(a, b) {
-    const created = new Date(a?.created_at ?? 0).getTime() - new Date(b?.created_at ?? 0).getTime()
-    if (created !== 0) {
-        return created
-    }
-    return (a?.ord ?? 0) - (b?.ord ?? 0)
-}
-
 // The cards of this level that are mastered, oldest first.
 export function masteredCards(cards) {
     if (!Array.isArray(cards)) {
         return []
     }
-    return cards.filter((card) => card?.mastery === 'mastered').slice().sort(byCreated)
+    return orderLevel((cards || []).filter((card) => card?.mastery === 'mastered'))
 }
 
 // The cards of this level that are not mastered, oldest first.
@@ -58,7 +54,7 @@ export function unmasteredCards(cards) {
     if (!Array.isArray(cards)) {
         return []
     }
-    return cards.filter((card) => card?.mastery === 'unmastered').slice().sort(byCreated)
+    return orderLevel((cards || []).filter((card) => card?.mastery === 'unmastered'))
 }
 
 // One line for the list. Marks are removed so the row can ellipsize.
@@ -70,25 +66,6 @@ export function answerPreview(body) {
         .replace(/\s+/g, ' ')
         .trim()
     return text || 'No answer yet.'
-}
-
-// The chain of folders from the outermost one down to the parent of the level.
-function ancestorChain(folders, folder) {
-    if (!folder || !Array.isArray(folders)) {
-        return []
-    }
-    const byId = new Map(folders.map((entry) => [entry.id, entry]))
-    const chain = []
-    let parentId = folder.parent_id
-    while (parentId) {
-        const parent = byId.get(parentId)
-        if (!parent) {
-            break
-        }
-        chain.unshift(parent)
-        parentId = parent.parent_id
-    }
-    return chain
 }
 
 function useMaxWidth(px) {
@@ -106,64 +83,20 @@ function useMaxWidth(px) {
 }
 
 export default function StatsView({
-    folder = null,
-    cards = [],
-    ancestors = null,
+    folderId = null,
     theme = 'White',
-    dataVersion = 0,
     onOpenSearch = null,
     onToggleTheme = null,
 }) {
     const navigate = useNavigate()
-    const [tree, setTree] = useState({ folders: [], cards: [] })
-    const [treeStatus, setTreeStatus] = useState('loading')
-    const [localTheme, setLocalTheme] = useState(theme)
+    const stored = useLevel(folderId)
+    const tree = useTree()
+    const folder = stored.folder
     const narrow = useMaxWidth(720)
     const seenRowIds = useRef(new Set())
-
-    useEffect(() => {
-        let cancelled = false
-        setTreeStatus('loading')
-        fetchTree()
-            .then((result) => {
-                if (cancelled) {
-                    return
-                }
-                if (!result || result.error) {
-                    setTreeStatus('error')
-                    return
-                }
-                setTree({ folders: result.folders || [], cards: result.cards || [] })
-                setTreeStatus('ready')
-            })
-            .catch(() => {
-                if (!cancelled) {
-                    setTreeStatus('error')
-                }
-            })
-        return () => {
-            cancelled = true
-        }
-    }, [dataVersion])
-
-    useEffect(() => {
-        setLocalTheme(theme)
-    }, [theme])
-
-    const bodyById = useMemo(() => {
-        const map = new Map()
-        for (const card of tree.cards || []) {
-            if (card && typeof card.body === 'string') {
-                map.set(card.id, card.body)
-            }
-        }
-        return map
-    }, [tree.cards])
-
-    const levelCards = (Array.isArray(cards) ? cards : []).map((card) => {
-        const body = bodyById.has(card.id) ? bodyById.get(card.id) : (card.body || '')
-        return { ...card, body }
-    })
+    const panel = useTreePanel()
+    const statsRef = useRef(null)
+    const levelCards = stored.cards || []
     const total = levelCards.length
     const marked = markedCount(levelCards)
     const rate = completionRate(levelCards)
@@ -172,21 +105,17 @@ export default function StatsView({
     const mastered = masteredList.length
     const notMastered = pending.length
 
-    const chain = ancestors || ancestorChain(tree.folders, folder)
+    const chain = tree.status === 'ready' ? ancestorChain(tree.folders, folder) : []
     const folderCount = useMemo(() => {
         if (!folder?.id || !Array.isArray(tree.folders)) {
             return 0
         }
         return tree.folders.filter((entry) => entry.parent_id === folder.id).length
     }, [tree.folders, folder])
-    const dark = localTheme === 'Dark'
+    const dark = theme === 'Dark'
 
     function toggleTheme() {
-        if (typeof onToggleTheme === 'function') {
-            onToggleTheme()
-            return
-        }
-        setLocalTheme((current) => (current === 'Dark' ? 'White' : 'Dark'))
+        onToggleTheme?.()
     }
 
     const listSignature = [...masteredList, ...pending].map((card) => card.id).join('|')
@@ -208,79 +137,61 @@ export default function StatsView({
         if (!card?.id || !folder?.id) {
             return
         }
-        navigate(`/folder/${folder.id}/${card.id}`)
+        navigate(folderPath(folder.id, card.id))
+    }
+
+    if (stored.status === 'error' && !stored.folder) {
+        return (
+            <div className="state state--error">
+                <p className="state__title">The numbers could not be read.</p>
+                <p className="state__text">{stored.error && stored.error.message ? stored.error.message : 'This level could not be loaded.'}</p>
+                <button type="button" className="file-view__button" onClick={() => loadLevel(folderId, { force: true })}>
+                    Try again
+                </button>
+                <button type="button" className="file-view__button" onClick={() => navigate(folderPath(folderId))}>
+                    Open the file tree
+                </button>
+            </div>
+        )
+    }
+    if (!stored.folder && stored.status !== 'ready') {
+        return <p className="state__message">Loading the numbers…</p>
     }
 
     return (
-        <section className="stats-view" data-theme={localTheme}>
-            <header className="stats-view__topbar">
-                <button
-                    type="button"
-                    className="stats-view__search"
-                    onClick={onOpenSearch}
-                    aria-label="Search"
-                    title="Search"
-                >
-                    <HugeiconsIcon icon={Search01Icon} size={18} color="currentColor" aria-hidden="true" />
-                    <span>Search</span>
-                </button>
-                <div className="stats-view__heading">
-                    <h1 className="stats-view__title">
-                        {folder?.name ? `Statistics of ${folder.name}` : 'Statistics'}
-                    </h1>
-                    <p className="stats-view__crumbs">
-                        {chain.map((entry) => (
-                            <span key={entry.id} className="stats-view__crumb">
-                                <button
-                                    type="button"
-                                    className="stats-view__crumb-link"
-                                    onClick={() => navigate(`/folder/${entry.id}`)}
-                                >
-                                    {entry.name}
-                                </button>
-                                <span className="stats-view__crumb-sep">›</span>
-                            </span>
-                        ))}
-                        <button
-                            type="button"
-                            className="stats-view__crumb-link stats-view__crumb--current"
-                            onClick={() => {
-                                if (folder?.id) {
-                                    navigate(`/folder/${folder.id}`)
-                                }
-                            }}
-                        >
-                            {folder?.name ?? ''}
-                        </button>
-                        <span className="stats-view__counts">
-                            {treeStatus === 'ready'
-                                ? `${folderCount} folder${folderCount === 1 ? '' : 's'} · ${total} card${total === 1 ? '' : 's'}`
-                                : `${total} card${total === 1 ? '' : 's'}`}
-                        </span>
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    className="stats-view__theme"
-                    onClick={toggleTheme}
-                    aria-pressed={dark}
-                    aria-label={dark ? 'Use White theme' : 'Use Dark theme'}
-                    title={dark ? 'Use White theme' : 'Use Dark theme'}
-                >
-                    <span className={`stats-view__knob${dark ? ' stats-view__knob--dark' : ''}`} />
-                </button>
-            </header>
+        <section className="stats-view" data-theme={theme} ref={statsRef}>
+            <TopBar
+                title={folder?.name ? `Statistics of ${folder.name}` : 'Statistics'}
+                breadcrumb={chain}
+                currentInBreadcrumb={false}
+                countsText={`${folderCount} folder${folderCount === 1 ? '' : 's'} · ${total} card${total === 1 ? '' : 's'}`}
+                treeOpen={panel.treeOpen}
+                onToggleTree={() => { loadTree(); panel.toggleTree() }}
+                onOpenFolder={(id) => navigate(folderPath(id))}
+                onOpenSearch={onOpenSearch}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                divided
+            />
 
             {total === 0 ? (
-                <p className="stats-view__empty">This level has no cards.</p>
+                <div className="state state--empty stats-view__empty">
+                    <EmptyCardMark />
+                    <p className="state__title">This level has no cards.</p>
+                    <button type="button" className="file-view__button" onClick={() => navigate(folderPath(folderId))}>
+                        Open this level
+                    </button>
+                </div>
             ) : (
-                <div className={`stats-view__board${masteredList.length > 0 && pending.length > 0 ? ' stats-view__board--both' : ''}`}>
+                <div className={`stats-view__board${masteredList.length > 0 && pending.length > 0 ? ' stats-view__board--both' : (masteredList.length > 0 || pending.length > 0 ? ' stats-view__board--one' : ' stats-view__board--none')}`}>
                     <div className="stats-view__dial">
                         <MasteryDial
                             mastered={mastered}
                             unmastered={notMastered}
                             size={narrow ? 148 : 220}
-                            theme={localTheme}
+                            showLabels={false}
+                            marks
+                            theme={theme}
                         />
                         <p className="stats-view__rate">
                             <span className="stats-view__rate-value">
@@ -296,7 +207,7 @@ export default function StatsView({
                             title="Mastered"
                             cards={masteredList}
                             onOpen={openCard}
-                            treeStatus={treeStatus}
+                            onExit={() => navigate(folderPath(folder.id))}
                             seenRowIds={seenRowIds}
                         />
                     ) : null}
@@ -305,62 +216,65 @@ export default function StatsView({
                             title="Not mastered"
                             cards={pending}
                             onOpen={openCard}
-                            treeStatus={treeStatus}
+                            onExit={() => navigate(folderPath(folder.id))}
                             seenRowIds={seenRowIds}
                         />
                     ) : null}
                 </div>
             )}
+
+            {panel.treeOn ? (
+                <FileTree
+                    open={panel.treeOpen}
+                    folders={tree.folders}
+                    cards={tree.cards}
+                    onOpenFolder={(next) => { panel.closeTree(); navigate(folderPath(next.id)) }}
+                    onOpenCard={(card) => { panel.closeTree(); navigate(folderPath(card.folder_id, card.id)) }}
+                    onClose={panel.closeTree}
+                    containerRef={statsRef}
+                />
+            ) : null}
         </section>
     )
 }
 
-function answerLine(body, treeStatus) {
-    if (treeStatus === 'loading') {
-        return '\u00a0'
-    }
-    if (treeStatus === 'error') {
-        return 'Answer unavailable.'
-    }
+function answerLine(body) {
     return answerPreview(body)
 }
 
-function CardColumn({ title, cards, onOpen, treeStatus, seenRowIds }) {
-    const rowRefs = useRef([])
-    const [hover, setHover] = useState(-1)
-    const active = hover
-    const [ring, setRing] = useState({ y: 0, h: 0, show: false })
+function CardColumn({ title, cards, onOpen, onExit, seenRowIds }) {
+    const listRef = useRef(null)
 
-    useLayoutEffect(() => {
-        const row = rowRefs.current[active]
-        if (!row) {
-            setRing((current) => (current.show ? { ...current, show: false } : current))
-            return undefined
+    function onKeyDown(event) {
+        const buttons = listRef.current ? Array.from(listRef.current.querySelectorAll('.stats-view__unit')) : []
+        const index = buttons.indexOf(document.activeElement)
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            if (!buttons.length) {
+                return
+            }
+            const step = event.key === 'ArrowDown' ? 1 : -1
+            const next = index < 0 ? 0 : Math.min(buttons.length - 1, Math.max(0, index + step))
+            buttons[next].focus()
+            return
         }
-        const update = () => {
-            setRing({ y: row.offsetTop, h: row.offsetHeight, show: true })
+        if (event.key === 'Escape') {
+            event.preventDefault()
+            onExit?.()
         }
-        update()
-        const observer = new ResizeObserver(update)
-        observer.observe(row)
-        return () => observer.disconnect()
-    }, [active, cards])
+    }
 
     return (
         <section className="stats-view__column" aria-label={title}>
             <h2 className="stats-view__column-title">{title}</h2>
-            <ul className="stats-view__list" onPointerLeave={() => setHover(-1)}>
-                    {cards.map((card, index) => {
-                        const pops = !seenRowIds.current.has(card.id)
-                        return (
+            <ul className="stats-view__list" ref={listRef} onKeyDown={onKeyDown}>
+                {cards.map((card, index) => {
+                    const pops = !seenRowIds.current.has(card.id)
+                    return (
                         <li
                             key={card.id}
                             className={`stats-view__row${pops ? ' stats-view__row--enter' : ''}`}
                             style={pops ? { '--row-i': Math.min(index, 8) } : undefined}
-                            ref={(element) => {
-                                rowRefs.current[index] = element
-                            }}
-                            onPointerEnter={() => setHover(index)}
                         >
                             <button
                                 type="button"
@@ -368,21 +282,12 @@ function CardColumn({ title, cards, onOpen, treeStatus, seenRowIds }) {
                                 onClick={() => onOpen(card)}
                             >
                                 <span className="stats-view__question">{card.title || 'Untitled'}</span>
-                                <span className="stats-view__answer">{answerLine(card.body, treeStatus)}</span>
+                                <span className="stats-view__answer">{answerLine(card.body)}</span>
                             </button>
                         </li>
-                        )
-                    })}
-                    <span
-                        className="stats-view__ring"
-                        style={{
-                            transform: `translate3d(0, ${ring.y}px, 0)`,
-                            height: ring.h,
-                            opacity: ring.show ? 1 : 0,
-                        }}
-                        aria-hidden="true"
-                    />
-                </ul>
+                    )
+                })}
+            </ul>
         </section>
     )
 }

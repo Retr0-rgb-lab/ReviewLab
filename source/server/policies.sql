@@ -71,7 +71,6 @@ grant usage on schema public to anon;
 -- Read endpoints.
 grant execute on function api_get_root() to anon;
 grant execute on function api_list_level(uuid) to anon;
-grant execute on function api_get_card(uuid) to anon;
 grant execute on function api_list_tree() to anon;
 grant execute on function api_delete_impact(uuid) to anon;
 

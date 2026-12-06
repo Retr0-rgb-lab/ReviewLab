@@ -15,16 +15,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, Search01Icon } from '@hugeicons/core-free-icons'
-import ArcGallery from '../components/ArcGallery.jsx'
-import { setMastery } from './fileActions.js'
-import { fetchLevel, fetchTree } from './levelActions.js'
+import ArcGallery, { rowSizeFor, wrapIndex } from '../components/ArcGallery.jsx'
+import MasteryMarks from '../components/MasteryMarks.jsx'
+import { isOverlayOpen } from '../overlayStack.js'
+import { useLevel, writeCard } from '../dataStore.js'
+import { folderPath } from './routes.js'
+import { errorText, orderLevel } from './treeHelpers.js'
 import './ZenView.css'
 
-export const TITLE_LIMIT = 120
-export const BODY_LIMIT = 4000
-
 // The view model of a card that was just created: fixed title, empty body, no mark.
-export function newCardFocus(card) {
+export function newZenCard(card) {
     return {
         kind: 'card',
         id: card?.id ?? null,
@@ -37,29 +37,8 @@ export function newCardFocus(card) {
     }
 }
 
-// A title is saved trimmed, never empty and never longer than 120 code points.
-export function validateTitle(raw) {
-    const title = String(raw ?? '').trim()
-    if (title === '') {
-        return { ok: false, error: 'Title is required' }
-    }
-    if ([...title].length > TITLE_LIMIT) {
-        return { ok: false, error: `Title must be at most ${TITLE_LIMIT} characters` }
-    }
-    return { ok: true, value: title }
-}
-
-// A body may be empty, is saved trimmed and is never longer than 4000 code points.
-export function validateBody(raw) {
-    const body = String(raw ?? '').trim()
-    if ([...body].length > BODY_LIMIT) {
-        return { ok: false, error: `Body must be at most ${BODY_LIMIT} characters` }
-    }
-    return { ok: true, value: body }
-}
-
 // A level row is either a folder or a card.
-export function itemKind(item) {
+export function rowKind(item) {
     if (!item) {
         return 'card'
     }
@@ -67,53 +46,6 @@ export function itemKind(item) {
         return item.kind
     }
     return item.title !== undefined ? 'card' : 'folder'
-}
-
-// The cards of the level with the body of every one of them. The level gives
-// the order of the cards and their mark, the tree gives the body of a card.
-function cardsWithBodies(cards, treeCards) {
-    const bodies = new Map()
-    for (const card of treeCards) {
-        if (card && card.id) {
-            bodies.set(card.id, typeof card.body === 'string' ? card.body : '')
-        }
-    }
-    return cards.map((card) => ({
-        ...card,
-        body: typeof card.body === 'string' ? card.body : (bodies.get(card.id) ?? ''),
-        favorite: Boolean(card.favorite),
-    }))
-}
-
-// The card that was created first is the card the zen mode opens with. The
-// times of the database are written in one format, so they can be compared as
-// text. A level without any time keeps the order of the level.
-function earliestIndex(cards) {
-    let best = -1
-    let bestTime = null
-    for (let index = 0; index < cards.length; index += 1) {
-        const time = cards[index].created_at
-        if (typeof time !== 'string' || time === '') {
-            continue
-        }
-        if (bestTime === null || time < bestTime) {
-            bestTime = time
-            best = index
-        }
-    }
-    return best >= 0 ? best : 0
-}
-
-// The message of a failed read. The API reports the reason, the view only
-// brings a sentence of its own when there is none.
-function errorMessage(error, fallback) {
-    if (typeof error === 'string' && error !== '') {
-        return error
-    }
-    if (error && typeof error.message === 'string' && error.message !== '') {
-        return error.message
-    }
-    return fallback
 }
 
 // The mark of the theme button. The view draws it itself, so the button does
@@ -131,26 +63,17 @@ export default function ZenView({
     folderId,
     itemId = null,
     theme = 'White',
-    dataVersion = 0,
     onOpenSearch = null,
     onToggleTheme = null,
-    onDataChanged = null,
-    onError = null,
-    onClearError = null,
-    onLevelReady = null,
 }) {
     const navigate = useNavigate()
     const location = useLocation()
-    const [status, setStatus] = useState('loading')
-    const [cards, setCards] = useState([])
+    const stored = useLevel(folderId)
+    const cards = stored.cards
+    const status = stored.stale || cards.length ? 'ready' : (stored.status === 'idle' ? 'loading' : stored.status)
+    const message = errorText(stored.error, '')
     const [activeIndex, setActiveIndex] = useState(0)
-    const [localTheme, setLocalTheme] = useState(theme)
-    const [message, setMessage] = useState('')
-
-    // The callbacks of the parent are read through a ref, so a new function
-    // identity does not read the level again.
-    const callbacks = useRef({ onError, onClearError, onLevelReady })
-    callbacks.current = { onError, onClearError, onLevelReady }
+    const [announcement, setAnnouncement] = useState('')
 
     // The file view hands over its current card without putting the id in the
     // address. The id is read once for this history entry. A refresh has no
@@ -165,45 +88,6 @@ export default function ZenView({
         const cardId = location.state && location.state.cardId
         handedCardId.current = !itemId && cardId ? cardId : null
     }
-
-    // The level gives the cards, the tree gives the body of every card. The
-    // version of the data asks for a new read after a write elsewhere.
-    useEffect(() => {
-        let cancelled = false
-        setStatus('loading')
-        setMessage('')
-
-        Promise.all([fetchLevel(folderId), fetchTree()])
-            .then(([level, tree]) => {
-                if (cancelled) {
-                    return
-                }
-                if (!level || level.error) {
-                    const text = errorMessage(level && level.error, 'This level could not be loaded.')
-                    setStatus('error')
-                    setMessage(text)
-                    callbacks.current.onError?.(text)
-                    return
-                }
-                setCards(cardsWithBodies(level.cards || [], (tree && tree.cards) || []))
-                setStatus('ready')
-                callbacks.current.onClearError?.()
-                callbacks.current.onLevelReady?.(folderId, true)
-            })
-            .catch((caught) => {
-                if (cancelled) {
-                    return
-                }
-                const text = errorMessage(caught, 'This level could not be loaded.')
-                setStatus('error')
-                setMessage(text)
-                callbacks.current.onError?.(text)
-            })
-
-        return () => {
-            cancelled = true
-        }
-    }, [folderId, dataVersion])
 
     // A route card wins (search and stats). Otherwise the card handed over with
     // this visit is used, and a visit with no card falls back to the earliest one.
@@ -223,17 +107,10 @@ export default function ZenView({
         }
         const handed = handedCardId.current
         const fromHand = handed ? cards.findIndex((card) => card.id === handed) : -1
-        setActiveIndex(fromHand >= 0 ? fromHand : earliestIndex(cards))
+        const oldest = orderLevel(cards)[0]
+        const oldestIndex = oldest ? cards.findIndex((card) => card.id === oldest.id) : 0
+        setActiveIndex(fromHand >= 0 ? fromHand : (oldestIndex >= 0 ? oldestIndex : 0))
     }, [cards, itemId])
-
-    // The theme of the parent wins. The local state is the fallback for the
-    // case that the parent does not hand over a toggle.
-    useEffect(() => {
-        setLocalTheme(theme)
-    }, [theme])
-
-    const hasThemeToggle = typeof onToggleTheme === 'function'
-    const currentTheme = hasThemeToggle ? theme : localTheme
 
     // The card that is in the focus. The index is kept inside the level, so a
     // level that became shorter does not point outside of it.
@@ -251,10 +128,10 @@ export default function ZenView({
     const exit = useCallback(() => {
         const card = cards[safeIndex]
         if (card && card.id) {
-            navigate(`/folder/${folderId}/${card.id}`)
+            navigate(folderPath(folderId, card.id))
             return
         }
-        navigate(`/folder/${folderId}`)
+        navigate(folderPath(folderId))
     }, [cards, folderId, navigate, safeIndex])
 
     const active = cards[safeIndex] || null
@@ -264,50 +141,58 @@ export default function ZenView({
         if (!card || card.mastery === mastery) {
             return
         }
-        const result = await setMastery(cardId, mastery)
-        if (result && result.error) {
-            return
-        }
-        setCards((previous) => previous.map((entry) => (
-            entry.id === cardId ? { ...entry, mastery } : entry
-        )))
-        onDataChanged?.()
+        setAnnouncement(`Marked ${card.title || 'card'} as ${mastery === 'mastered' ? 'mastered' : 'not mastered'}.`)
+        await writeCard(folderId, cardId, { mastery })
     }
 
-    const masteryButtons = active ? (
-        <div className="file-view__mastery">
-            <button
-                type="button"
-                className="file-view__mastery-button file-view__mastery-button--mastered"
-                aria-pressed={active.mastery === 'mastered'}
-                onClick={() => applyMastery(active.id, 'mastered')}
-            >
-                Mastered
-            </button>
-            <button
-                type="button"
-                className="file-view__mastery-button file-view__mastery-button--unmastered"
-                aria-pressed={active.mastery === 'unmastered'}
-                onClick={() => applyMastery(active.id, 'unmastered')}
-            >
-                Not mastered
-            </button>
-        </div>
-    ) : null
-
-    function toggleTheme() {
-        if (hasThemeToggle) {
-            onToggleTheme()
+    useEffect(() => {
+        if (!active || !cards.length) {
             return
         }
-        setLocalTheme((current) => (current === 'Dark' ? 'White' : 'Dark'))
+        setAnnouncement(`Card ${safeIndex + 1} of ${cards.length}: ${active.title || 'Untitled'}`)
+    }, [active?.id, safeIndex, cards.length])
+
+    useEffect(() => {
+        function onMasteryKey(event) {
+            if (event.ctrlKey || event.metaKey || event.altKey || isOverlayOpen()) {
+                return
+            }
+            const target = event.target
+            if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) {
+                return
+            }
+            if (!active) {
+                return
+            }
+            const key = event.key.toLowerCase()
+            if (key === '1' || key === 'm') {
+                event.preventDefault()
+                applyMastery(active.id, 'mastered')
+            } else if (key === '2' || key === 'u') {
+                event.preventDefault()
+                applyMastery(active.id, 'unmastered')
+            }
+        }
+        window.addEventListener('keydown', onMasteryKey)
+        return () => window.removeEventListener('keydown', onMasteryKey)
+    }, [active, cards, folderId])
+
+    const [deckSize, setDeckSize] = useState(() => rowSizeFor(typeof window === 'undefined' ? 1200 : window.innerWidth))
+    useEffect(() => {
+        const measure = () => setDeckSize(rowSizeFor(window.innerWidth))
+        window.addEventListener('resize', measure)
+        return () => window.removeEventListener('resize', measure)
+    }, [])
+
+    function toggleTheme() {
+        onToggleTheme?.()
     }
 
     // Escape leaves the zen mode. A field that has the focus keeps the key:
     // the input ends first and the zen mode stays.
     useEffect(() => {
         function onKeyDown(event) {
-            if (event.key !== 'Escape') {
+            if (event.key !== 'Escape' || isOverlayOpen()) {
                 return
             }
             const target = event.target
@@ -329,7 +214,7 @@ export default function ZenView({
     }, [exit])
 
     return (
-        <section className="zen-view" data-theme={currentTheme}>
+        <section className="zen-view" data-theme={theme}>
             <div className="zen-view__controls">
                 <button
                     type="button"
@@ -343,8 +228,8 @@ export default function ZenView({
                 <button
                     type="button"
                     className="zen-view__button"
-                    aria-label={currentTheme === 'Dark' ? 'Use the White theme' : 'Use the Dark theme'}
-                    title={currentTheme === 'Dark' ? 'Use the White theme' : 'Use the Dark theme'}
+                    aria-label={theme === 'Dark' ? 'Use the White theme' : 'Use the Dark theme'}
+                    title={theme === 'Dark' ? 'Use the White theme' : 'Use the Dark theme'}
                     onClick={toggleTheme}
                 >
                     <ThemeMark />
@@ -366,17 +251,31 @@ export default function ZenView({
                         cards={cards}
                         activeIndex={safeIndex}
                         onActiveIndexChange={onActiveIndexChange}
-                        arrangement="deck"
-                        zoom="focused"
-                        focusExtra={masteryButtons}
                         onFlip={() => {}}
-                        theme={currentTheme}
+                        narrow={{ w: 328, h: 420 }}
+                        theme={theme}
                     />
+                ) : null}
+                {status === 'ready' && active ? (
+                    <div
+                        className="zen-view__marks"
+                        style={{ '--mark-w': `${deckSize.w}px`, '--mark-h': `${deckSize.h}px` }}
+                    >
+                        <MasteryMarks
+                            card={active}
+                            onMastery={applyMastery}
+                            index={safeIndex}
+                            total={cards.length}
+                            onPrev={() => onActiveIndexChange(wrapIndex(safeIndex - 1, cards.length))}
+                            onNext={() => onActiveIndexChange(wrapIndex(safeIndex + 1, cards.length))}
+                        />
+                    </div>
                 ) : null}
             </div>
 
             {status === 'loading' ? <p className="zen-view__message">Loading the cards…</p> : null}
             {status === 'error' ? <p className="zen-view__message" role="alert">{message}</p> : null}
+            <div className="visually-hidden" aria-live="polite" aria-atomic="true">{announcement}</div>
         </section>
     )
 }

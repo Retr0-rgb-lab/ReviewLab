@@ -4,6 +4,8 @@
 // read only, because the share is a result of the level and not an input, and
 // the "rest colour" turns the rest of the track into a solid red arc.
 
+import { HugeiconsIcon } from '@hugeicons/react'
+import { MultiplicationSignIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import CometDial from './react-bits/CometDial.jsx'
 import './MasteryDial.css'
 
@@ -23,6 +25,11 @@ export default function MasteryDial({
     mastered = 0,
     unmastered = 0,
     size = 132,
+    thickness = 16,
+    sweep = 310,
+    showLabels = true,
+    marks = false,
+    hint = '',
     onOpen = null,
     theme = 'White',
     className = '',
@@ -30,8 +37,6 @@ export default function MasteryDial({
     const m = Number(mastered) || 0
     const n = Number(unmastered) || 0
     const share = masteryShare(m, n)
-    // The dial writes the percentage with this colour, so it has to follow the
-    // theme of the application.
     const ink = 'var(--rl-ink)'
 
     const dial = (
@@ -46,7 +51,8 @@ export default function MasteryDial({
             ink={ink}
             readOnly
             size={size}
-            sweep={270}
+            thickness={thickness}
+            sweep={sweep}
             {...(share.empty ? {} : { restColor: 'var(--mastery-not-mastered)' })}
         />
     )
@@ -58,7 +64,7 @@ export default function MasteryDial({
             style={{ '--dial-size': `${size}px` }}
         >
             <div className="mastery-dial__row">
-                <span className="mastery-dial__label mastery-dial__label--master">Master</span>
+                {showLabels ? <span className="mastery-dial__label mastery-dial__label--master">Master</span> : null}
                 <div className="mastery-dial__ring">
                     {onOpen ? (
                         <button
@@ -68,17 +74,25 @@ export default function MasteryDial({
                             onClick={onOpen}
                         >
                             {dial}
+                            <span className="mastery-dial__cta">Statistics ›</span>
                         </button>
                     ) : (
                         dial
                     )}
                     <div className="mastery-dial__counts">
-                        <span className="mastery-dial__count mastery-dial__count--master">{m}</span>
-                        <span className="mastery-dial__count mastery-dial__count--not-mastered">{n}</span>
+                        <span className="mastery-dial__count mastery-dial__count--master">
+                            {marks ? <HugeiconsIcon icon={Tick02Icon} size={14} aria-hidden="true" /> : null}
+                            {m}
+                        </span>
+                        <span className="mastery-dial__count mastery-dial__count--not-mastered">
+                            {marks ? <HugeiconsIcon icon={MultiplicationSignIcon} size={14} aria-hidden="true" /> : null}
+                            {n}
+                        </span>
                     </div>
                 </div>
-                <span className="mastery-dial__label mastery-dial__label--not-mastered">Not Mastered</span>
+                {showLabels ? <span className="mastery-dial__label mastery-dial__label--not-mastered">Not Mastered</span> : null}
             </div>
+            {hint ? <p className="mastery-dial__hint">{hint}</p> : null}
         </div>
     )
 }

@@ -83,6 +83,7 @@ $$;
 -- The sequences of the first version of this file are not used any more.
 drop sequence if exists folders_ord_seq;
 drop sequence if exists cards_ord_seq;
+drop function if exists api_get_card(uuid);
 
 -- The ordering indexes carry ord, so the level listing is served by the
 -- index. They are dropped first because an earlier version of schema.sql
@@ -236,8 +237,7 @@ $$;
 -- api_list_level: one level of the tree.
 --
 -- The folder itself, its direct child folders and its direct child cards.
--- Cards in this response do not carry the body: api_get_card is the function
--- that returns the body of the card being reviewed.
+-- The level carries the body of every card, so opening a level is one request.
 create or replace function api_list_level(p_folder uuid)
 returns jsonb
 language plpgsql
@@ -281,6 +281,7 @@ begin
                 'id', c.id,
                 'ord', c.ord,
                 'title', c.title,
+                'body', c.body,
                 'folder_id', c.folder_id,
                 'mastery', c.mastery,
                 'favorite', c.favorite,
@@ -305,38 +306,6 @@ begin
         ),
         'folders', v_folders,
         'cards', v_cards
-    );
-end;
-$$;
-
--- api_get_card: one card including its body, used when Focus opens a card.
-create or replace function api_get_card(p_card uuid)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-    v_row cards%rowtype;
-begin
-    select c.* into v_row
-    from cards c
-    where c.id = p_card;
-
-    if not found then
-        perform api_fail(404, 'NOT_FOUND', 'That card does not exist.');
-    end if;
-
-    return jsonb_build_object(
-        'id', v_row.id,
-        'ord', v_row.ord,
-        'title', v_row.title,
-        'body', v_row.body,
-        'folder_id', v_row.folder_id,
-        'mastery', v_row.mastery,
-        'favorite', v_row.favorite,
-        'created_at', v_row.created_at,
-        'updated_at', v_row.updated_at
     );
 end;
 $$;

@@ -4,6 +4,12 @@ Coding route: **vibe coding**. AI tools generated parts of the code that is
 submitted. Every file that an AI tool wrote or changed is listed here, with the
 tool, the file and the purpose. The rows are in the order the work happened.
 
+Model versions: Grok (xAI) ran as the agent of the 30 November 2026 rounds and
+the 30 November 2026 cache and overlay work. MiniMax Code ran the 20 November
+2026 API round. The exact build number of each was not recorded; the tools are
+named, the files they touched are listed below, and the checks are in the
+verification section.
+
 The rows of Grok describe the first part of the project. Where a later change
 made a row untrue, the row says so. The rows of MiniMax Code describe the
 change of 20 November 2026, when the API layer was written and the empty
@@ -12,6 +18,11 @@ components were filled in.
 ## Grok
 
 | Tool | File | Purpose |
+|---|---|---|
+| Grok | `source/client/src/components/react-bits/FlipCard.jsx` | Copied from React Bits. The two faces of a card. |
+| Grok | `source/client/src/components/react-bits/FlipCard.css` | Styles copied with Flip Card. |
+| Grok | `source/client/src/components/Dock.jsx` | The bar at the bottom: favourite, create, edit, delete. |
+| Grok | `source/client/src/components/FavoritesRail.jsx` | The narrow rail on the right: the favourite count and the way into the zen mode. |
 |---|---|---|
 | Grok | `source/client/src/views/fileActions.js` | Exercise scaffold for create and rename, and later for delete and for the card body. The five function bodies were written by the student first. On 20 November 2026 MiniMax Code rewrote them so that they call the API instead of the tables. |
 | Grok | `source/client/src/views/FileView.jsx` | Form that calls those functions. The read functions were written by the student. Later, Grok laid out the file view with DotGrid behind the page and BranchedMenu on the left. On 20 November 2026 MiniMax Code rewrote the file on top of the API. |
@@ -96,7 +107,31 @@ components were filled in.
 | Grok | `docs/specs/2026-11-25-reviewlab-warm-paper-spec.md` | Warm paper colours and a card-stack thickness. Later marked as the spec being implemented. |
 | Grok | `source/client/src/views.css` | Warm paper tokens for both themes: canvas, card, ink, ochre, mastery, and the two-layer shadow. |
 | Grok | `source/client/src/components/ArcGallery.css` | Card top edge, the darker edge of the card behind, and a longer shadow while a card is held. |
-| Grok | `source/client/src/components/ArcGallery.jsx` | The cards behind the front one are marked so only they show the paper edge. |
+| Grok | `source/client/src/components/ArcGallery.jsx` | The cards behind the front one are marked so only they show the paper edge. A later pass steps those cards up and to the right, then makes the front card larger on a wide screen. The question and the answer wrap and pick a font size that fits the card. |
+| Grok | `source/client/src/components/ArcGallery.css` | The question is centered. A block that still overflows at the smallest size can scroll. |
+| Grok | `source/client/src/views/FileView.jsx` | Folder rename and new-folder Enter ignore an input-method confirmation. |
+| Grok | `source/client/src/components/CardTile.jsx` | The same Enter check on a card title. |
+| Grok | `source/client/src/components/FolderTile.jsx` | The same Enter check on a folder name. |
+| Grok | `source/client/src/views/StatsView.jsx` | Mastered and not-mastered lists are sorted with toSorted, without copying the array first. |
+| Grok | `source/client/src/components/MasteryMarks.jsx` | A tick and a cross sit under the card. They mark mastered and not mastered. |
+| Grok | `source/client/src/components/MasteryMarks.css` | The two marks are circles at the lower corners of the resting card. |
+| Grok | `source/client/src/views/FileView.jsx` | The marks stay above the dock and do not travel with a dragged card. |
+| Grok | `source/client/src/views/FileView.css` | The marks share the card's place on the page, including the wide-screen shift. |
+| Grok | `source/client/src/views/ZenView.jsx` | Zen uses the same two marks under the card. |
+| Grok | `source/client/src/views/ZenView.css` | The zen marks cover the stage without taking pointer events from the card. |
+| Grok | `docs/specs/2026-11-30-reviewlab-file-view-adjustments.md` | Checks for the smaller card, the centered marks, the wheel, the file tree, the editor type, and the dial. |
+| Grok | `source/client/src/components/FileTree.jsx` | A sliding panel lists every folder and card and opens the ordinary view. |
+| Grok | `source/client/src/components/FileTree.css` | The panel slides in from the left and slides back out. |
+| Grok | `source/client/src/views/FileView.jsx` | The top bar leads with the file tree. Search sits beside the theme switch. Child folders leave the left column. |
+| Grok | `source/client/src/views/FileView.css` | The main card shifts right. The dial sits at the bottom of the left column. |
+| Grok | `source/client/src/components/CardWheel.jsx` | The wheel moves right, and the cards beside the current one stay readable. |
+| Grok | `source/client/src/components/MasteryDial.jsx` | The file view dial can hide its words and draw a thicker, longer arc. |
+| Grok | `source/client/src/components/MasteryMarks.css` | The tick and the cross sit together under the middle of the card. |
+| Grok | `source/client/src/components/EditBoard.css` | The title and the body in the editor use larger type. |
+| Grok | `source/client/src/components/ArcGallery.jsx` | The ordinary card is smaller, and a short answer stays close to the question's size. |
+| Grok | `source/client/src/views/FileView.css` | On a wide screen the larger card is shifted into the open middle, clear of the wheel. |
+| Grok | `source/client/src/components/react-bits/CometDial.jsx` | The percentage arc gets a darker underside and a light edge so the bar has thickness. |
+| Grok | `source/client/src/components/react-bits/CometDial.css` | Styles for that underside and the light edge. |
 | Grok | `source/client/src/components/MasteryDial.css` | A short dark copy under the ring. |
 | Grok | `source/client/src/components/MasteryDial.jsx` | The ring uses the mastery tokens. |
 | Grok | `source/client/src/components/Dock.css` | The bar uses the card shadow and a dark bottom lip. The favorite star stays gold. |
@@ -150,7 +185,7 @@ The API layer and the components that were still empty.
 | MiniMax Code | `source/database/schema.sql` | The column `ord` and the sequence `reviewlab_ord_seq` that carry the insertion order, and the ordering indexes that use them. |
 | MiniMax Code | `source/server/policies.sql` | The access rules: the two blanket policies for the `anon` role were removed, the role has no grants on the tables, and it may only execute the API functions. On 20 November 2026 the file was changed again, after the live test found that a policy named `folders_anon_all` had survived: the policies are now looked up and every one of them on the two tables is dropped. |
 | MiniMax Code | `source/tests/run.mjs` | The runner of the checks of the functions. It bundles the application with esbuild and replaces the icon package, the Astryx components and the Supabase client with stubs. |
-| MiniMax Code | `source/tests/cases.mjs` | The 36 checks of the pure functions: the rules of the search, the validation of the names, the titles and the bodies, the counters of the statistics, the sentence of the delete confirmation and the calls that the client sends to the API. |
+| MiniMax Code | `source/tests/cases.mjs` | The first checks of the pure functions: the rules of the search, the validation of the names, the titles and the bodies, the counters of the statistics, the sentence of the delete confirmation and the calls that the client sends to the API. The file now holds 66 checks. |
 | MiniMax Code | `source/tests/stubs/supabase.js` | The stand-in for the Supabase client. It records the calls, so a test can check the name of the function and the arguments that the client sends. |
 | MiniMax Code | `source/tests/stubs/hugeicons.js` | The stand-in for the icon package. |
 | MiniMax Code | `source/tests/stubs/astryx.js` | The stand-in for the Astryx components. |
@@ -180,6 +215,95 @@ The visual pass of the file view and one design mockup.
 | MiniMax Code | `source/API.md` | The endpoint `api_set_favorite` in the endpoint table, its description, and the note that the answer of a card carries the field `favorite`. |
 | MiniMax Code | `source/tests/cases.mjs` | The import of the renamed view file. The view Focus is now called the zen mode, so the path changed. |
 
+## Grok, 30 November 2026
+
+The architecture specification of 30 November 2026, then the favourites filter on the ordinary view. The data-layer cache, the design-system token sweep and the submission documents are not finished in this pass.
+
+| Tool | File | Purpose |
+|---|---|---|
+| Grok | `source/client/src/views/routes.js` | The only place that builds a folder, zen or statistics address. |
+| Grok | `source/client/src/views/validation.js` | The title, body and folder-name checks, and the one sentence for a draft. The limits match the database. |
+| Grok | `source/client/src/views/treeHelpers.js` | One copy of body merging, folder chains, card order, plural words and error sentences. |
+| Grok | `source/client/src/views/levelState.js` | Which card comes next after a removal, and which local marks the server has already confirmed. |
+| Grok | `source/client/src/views/useLevel.js` | Reads one level, keeps local marks, and follows the card in the address. |
+| Grok | `source/client/src/views/useCardEditor.js` | The draft, the face, the unsaved question and the save of one card. |
+| Grok | `source/client/src/views/useLevelTitle.js` | Renaming the current level from the top bar. |
+| Grok | `source/client/src/views/useCreateItem.js` | Creating a card or a folder in the current level. |
+| Grok | `source/client/src/views/useTreePanel.js` | Opening and closing the file-tree panel. |
+| Grok | `source/client/src/views/FileView.jsx` | The ordinary view after the split. It lays out the level, the favourites filter and the dialogs. |
+| Grok | `source/client/src/components/CreateMenu.jsx` | The create menu of the dock. |
+| Grok | `source/client/src/components/NewFolderDialog.jsx` | The small window that asks for a folder name. |
+| Grok | `source/client/src/components/UnsavedDialog.jsx` | The question shown when a card still has unsaved edits. |
+| Grok | `source/client/src/components/FileTree.jsx` | Double-click rename, a star on a favourite card, and the count of favourites. |
+| Grok | `source/client/src/components/ArcGallery.jsx` | The deck only. The unused zoom and the arc layout were removed. |
+| Grok | `source/client/src/App.jsx` | The tree is read once and passed to the three views. |
+| Grok | `source/client/src/views/ZenView.jsx` | The zen mode reads the shared tree. `newCardFocus` and `itemKind` were renamed. |
+| Grok | `source/client/src/views/StatsView.jsx` | The statistics view reads the shared tree. |
+| Grok | `source/tests/cases.mjs` | The checks for order, routes, error sentences and CSS class names. The old arc checks were removed. |
+| Grok | `source/tests/run.mjs` | The test bundle can read `schema.sql` so the client limits can be compared with the database. |
+| Grok | `ai-use.md` | This record. |
+| Grok | `source/client/src/dataStore.js` | The one cache for the root, each level and the tree, and the single-field card write. |
+| Grok | `source/client/src/api.js` | Network failures stay a network error, and `errorText` lives next to `callApi`. |
+| Grok | `source/database/api.sql` | A level read includes the card body. `api_get_card` is dropped. |
+| Grok | `source/database/migrations/20261130_drop_api_get_card.sql` | The same drop, for a database that only runs migrations. |
+| Grok | `source/server/policies.sql` | The grant for `api_get_card` is removed. |
+| Grok | `source/API.md` | The endpoint table no longer lists `api_get_card`. A level card includes `body`. |
+| Grok | `source/TEST-PLAN.md` | The `api_get_card` check is removed. The endpoint count is thirteen. |
+| Grok | `source/client/src/overlayStack.js` | The overlay stack and the focus trap that the five modals share. |
+| Grok | `source/client/src/components/Overlay.jsx` | One modal shape: scrim, panel, initial focus, inert background. |
+| Grok | `source/client/src/components/SearchPalette.jsx` | The search layer on the shared overlay, with the listbox semantics. |
+| Grok | `source/client/src/components/FileTree.jsx` | The panel on the shared overlay. The delete button is gone from the statistics view. |
+| Grok | `source/client/src/components/NewFolderDialog.jsx` | The dialog on the shared overlay. |
+| Grok | `source/client/src/components/UnsavedDialog.jsx` | The dialog on the shared overlay. Focus starts on Save, or on Cancel when Save is disabled. |
+| Grok | `source/client/src/views/searchActions.js` | The rows of the tree and the flattening of the groups move here. |
+| Grok | `source/client/src/views/StatsView.jsx` | The level comes from the store. The file tree panel opens from the top bar. The rows move with the arrow keys. |
+| Grok | `source/client/src/views/useCardEditor.js` | The open editor registers its save with the search shortcut. |
+| Grok | `source/client/src/views.css` | The warm-paper tokens, the state classes, the overlay scrims and the motion tokens. |
+| Grok | `README.md` | The eight required sections, the two extra sections and the known limitations. |
+
+## MiniMax Code, 30 November 2026
+
+The specifications written for the next round of work. No application code
+was changed in this round; these documents describe the target state and are
+handed to another round of work to implement.
+
+| Tool | File | Purpose |
+|---|---|---|
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-design-system-spec.md` | The visual foundation: the warm-paper token set, the surface levels, the type scale, the card-thickness rules, the motion tokens, the layer scale, focus and target sizes. It also rules that the later "Moss prototype" layer is dropped and that the 24 tokens it alone defines are backfilled first. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-data-layer-spec.md` | One read entry and one cache for a level, one shape of optimistic write, the error contract, the races, and the table of symbols to keep or delete. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-architecture-spec.md` | The dead code list and what happens to each item, the split of `FileView.jsx` into hooks and pure modules, the shared helper modules, the decision on where each piece of state lives, and the order of the commits. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-file-view-spec.md` | The ordinary view: the four areas, the top bar, the sliding file-tree panel, the wheel, the ring, the main card, the dock, and the layout at each width from 360px up. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-zen-mode-spec.md` | The zen mode: the three card gestures, the drag rules, the silent refresh, the address rules, and the removal of the zoom and arc code that the product does not use. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-stats-view-spec.md` | The statistics view: the ring geometry shared with the ordinary view, the three counts, the two lists, and the layout at each width. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-favorites-spec.md` | The favourites: the answer to the three open questions of the file-overview specification, the two places that mark a card and the one place that filters, and the empty state. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-search-and-overlays-spec.md` | The search layer and the five overlays: the search rules, the shared focus trap, the table of key to behaviour, and the fix for the save-before-search rule. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-interaction-spec.md` | The keyboard, the focus contract, the screen reader semantics, the touch targets, and the whole new-user path walked through at 360px. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-submission-spec.md` | The submission: the chapters of `README.md` and of the report, the gaps in `ai-use.md`, the test plan to be walked again, the deployment configuration, and the access-rule grants. |
+
+## Antigravity (Gemini), 6 December 2026
+
+Three-batch UI/UX, interaction physics, accessibility, and CSS consolidation pass.
+
+| Tool | File | Purpose |
+|---|---|---|
+| Antigravity (Gemini) | `source/package.json`, `source/client/src/main.jsx`, `source/tests/run.mjs` | Removed unused `@astryxdesign/core`, `@astryxdesign/theme-neutral`, and `@stylexjs/stylex` dependencies, imports, and `source/tests/stubs/astryx.js`. |
+| Antigravity (Gemini) | `source/client/src/App.jsx` | Unwrapped the Astryx `<Theme>` wrapper, added warm-paper loading skeleton and `online`/`offline` status banner. |
+| Antigravity (Gemini) | `source/client/src/components/TopBar.jsx`, `TopBar.css` | Extracted shared top bar across `FileView` and `StatsView` with explicit rename trigger, uniform sizing, and `tabular-nums` counts. |
+| Antigravity (Gemini) | `source/client/src/views.css`, `index.css`, `FileView.css`, `StatsView.css`, `ZenView.css`, `ArcGallery.css`, `CardWheel.css`, `Dock.css`, `EditBoard.css`, `FavoritesRail.css`, `MasteryDial.css`, `MasteryMarks.css`, `SearchPalette.css`, `FileTree.css` | Consolidated stacked override blocks into single sheets, removed leftover Moss shadows, corrected typography/color hierarchy (`--rl-ink` headings, `--rl-favorite` stars, left-aligned back body), added `:active` feedback, skeleton/offline styles, and 44px touch targets. |
+| Antigravity (Gemini) | `source/client/src/components/react-bits/FlipCard.jsx` | Skipped pointer capture and hover lift when `draggable={false}` and `flipOnClick={false}` so `ArcGallery` owns pointer gestures cleanly. |
+| Antigravity (Gemini) | `source/client/src/components/ArcGallery.jsx` | Replaced `createPortal` drag with motion-value springs, exclusive pointer capture, touch/mouse slop, vertical scroll disambiguation, natural drag direction (`dragStepDirection`), deck virtualization, zero-reflow `FittedCopy`, and color-blind safe mastery status icons. |
+| Antigravity (Gemini) | `source/client/src/components/CardWheel.jsx` | Added pointer capture cleanup, 0.62-row drag hysteresis deadzone, momentum projection on release, and removed dynamic blur. |
+| Antigravity (Gemini) | `source/client/src/views/useCardEditor.js`, `EditBoard.jsx` | Replaced `SpecularButton` with `.edit-board__save`, added `Ctrl+B`/`Ctrl+I`/`Ctrl+Shift+L` formatting shortcuts, `sessionStorage` draft recovery, and diff-aware saving. |
+| Antigravity (Gemini) | `source/client/src/components/CreateMenu.jsx` | Hosted `CreateMenu` inside `Overlay` with `Esc` handling, focus trap, and arrow-key navigation. |
+| Antigravity (Gemini) | `source/client/src/components/Dock.jsx`, `MasteryDial.jsx`, `FavoritesRail.jsx`, `MasteryMarks.jsx` | Added favorite star fill & tooltips, `Statistics ›` affordance and filter hint on the dial, `Zen` micro-label, card progress counter, and prev/next buttons. |
+| Antigravity (Gemini) | `source/client/src/views/FileView.jsx`, `ZenView.jsx` | Added `dragEnabled={!editor.editing}`, tuned Dock scroll hysteresis, `1`/`m` and `2`/`u` mastery shortcuts, `aria-live="polite"` announcements, and overlay-guarded `Escape` in Zen mode. |
+| Antigravity (Gemini) | `source/client/src/views/searchActions.js`, `SearchPalette.jsx` | Added `highlightParts` and `bodySnippet` match excerpts, plus `tabIndex={-1}` on options for `combobox` focus semantics. |
+| Antigravity (Gemini) | `source/client/src/components/FileTree.jsx` | Removed 220ms folder click delay, added collapsible folders (`visibleTreeRows`), explicit rename buttons, and auto-scroll to active card. |
+| Antigravity (Gemini) | `source/tests/cases.mjs` | Added checks `G.2`, `S.17`, and `U.11` (69 checks total). |
+| Antigravity (Gemini) | `source/client/index.html`, `source/client/src/components/EmptyCardMark.jsx` | Added three-voice Google Fonts (`Newsreader`, `Plus Jakarta Sans`, `JetBrains Mono`) and minimalist empty index-card line illustration. |
+| Antigravity (Gemini) | `source/client/src/views.css`, `TopBar.css`, `CardWheel.css`, `FavoritesRail.css`, `Dock.css`, `EditBoard.css`, `FileTree.css`, `MasteryDial.css`, `MasteryMarks.css`, `SearchPalette.css`, `StatsView.css`, `ZenView.css`, `ArcGallery.css`, `ArcGallery.jsx`, `FileView.jsx`, `StatsView.jsx` | Warm Paper art-direction refinement: three-voice editorial typography, subtle SVG desk paper grain, distinct front/back index-card anatomy with ruled answer header and flip micro-hint, receding peripheral chrome, paper-crisp spring damping, and lifted drag shadows. |
+| Antigravity (Gemini) | `README.md`, `ai-use.md` | Updated third-party asset removals, Google Fonts attribution, and verification records. |
+
 ## How the code was verified
 
 The specification and the assessment guide ask how the AI written code was
@@ -198,30 +322,46 @@ checked. These are the checks that were run.
   browser does. 21 passed, 0 failed. They cover the status codes, the error
   codes, the limits of the names and of the bodies, the count of a delete and
   the refusal of a direct write to the tables.
-- The functions of the client: `cd source && npm test` runs 36 checks of the
+- The functions of the client: `cd source && npm test` runs 69 checks of the
   pure functions, with the Supabase client replaced by a stub that records the
-  calls. 36 passed, 0 failed. They cover the rules of the search, the
-  validation, the counters of the statistics, the sentence of the delete
-  confirmation and the arguments that the client sends to the API.
+  calls. 69 passed, 0 failed on 6 December 2026. They cover the rules of the
+  search (including match highlighting and body snippets), the validation, the
+  counters of the statistics, the sentence of the delete confirmation, the
+  arguments that the client sends to the API, the order of a level, gesture
+  direction rules, collapsible file-tree rows, the route helpers and the CSS
+  class names.
 - The application in a browser: on 21 November 2026 the built application was
   served and the path of the test plan was walked through against the live
   database, at the level of the document and of the state of the controls. The
   network log shows that every request went to `/rest/v1/rpc/...` and that
   none went to the tables. The only error in the console was a missing
   `favicon.ico`, and the icon is now drawn in the page itself.
-- The picture was not looked at. The visual pass was left out on purpose, so
-  the look of the interface has not been checked yet.
+- The picture was looked at. On 22 November 2026 the file view was walked
+  through in Chrome with the developer tools open, and the findings were
+  written into section 19 of the file-overview specification. On 30 November
+  2026 the layout of the ordinary view was checked against the measurements in
+  that section and the adjustments specification, and the design-system
+  specification was written from the same pass. The round before this one was
+  the only one that was left out on purpose.
 
 ## Third-party code
 
 | Asset | Where | Author | Licence |
 |---|---|---|---|
-| React Bits: Folder | `source/client/src/components/react-bits/Folder.jsx`, `Folder.css` | David Haz | MIT + Commons Clause. The component may be used in this application, it may not be sold or redistributed on its own. |
-| React Bits: Spotlight Card | `source/client/src/components/react-bits/SpotlightCard.jsx`, `SpotlightCard.css` | David Haz | MIT + Commons Clause, same terms. |
-| React Bits: Branched Menu | `source/client/src/components/react-bits/BranchedMenu.jsx` | David Haz | MIT + Commons Clause, same terms. |
-| React Bits: Shape Grid | `source/client/src/components/react-bits/ShapeGrid.jsx`, `ShapeGrid.css` | David Haz | MIT + Commons Clause, same terms. |
+| React Bits: Folder | Removed on 30 November 2026 | David Haz | MIT + Commons Clause. The Folder component was removed after trying it. It had no entry in the application. |
+| React Bits: Spotlight Card | Removed on 30 November 2026 | David Haz | MIT + Commons Clause. Spotlight Card was removed after trying it. |
+| React Bits: Branched Menu | Removed on 30 November 2026 | David Haz | MIT + Commons Clause. Branched Menu was removed after trying it. |
+| React Bits: Shape Grid | Removed on 30 November 2026 | David Haz | MIT + Commons Clause. Shape Grid was removed after trying it. |
+| React Bits: Option Wheel | Removed on 30 November 2026 | David Haz | MIT + Commons Clause. Option Wheel was removed after trying it. The card wheel replaced it. |
+| React Bits: Flip Card | `source/client/src/components/react-bits/FlipCard.jsx`, `FlipCard.css` | David Haz | MIT + Commons Clause, same terms. |
+| React Bits: Comet Dial | `source/client/src/components/react-bits/CometDial.jsx`, `CometDial.css` | David Haz | MIT + Commons Clause, same terms. |
+| React Bits: Warm Tooltip | `source/client/src/components/react-bits/WarmTooltip.jsx`, `WarmTooltip.css` | David Haz | MIT + Commons Clause, same terms. |
+| React Bits: Specular Button | Removed on 6 December 2026 | David Haz | MIT + Commons Clause. Replaced by a warm-paper Save button in `EditBoard.jsx`. |
+| Motion | `node_modules/motion` | Motion | MIT. The animation of the copied components and card gestures. |
+| Vite and `@vitejs/plugin-react` | `node_modules` | Vite, React Team | MIT. The build step. |
 | Hugeicons | `node_modules/@hugeicons/react`, `@hugeicons/core-free-icons` | Hugeicons | MIT. The free package only, the Pro styles are not used. |
-| Astryx | `node_modules/@astryxdesign/core`, `@astryxdesign/theme-neutral` | Meta | MIT. The DropdownMenu of the card corner menu and the theme that goes with it. The search layer is not built on it, because its groups by day, its path line and its own keyboard handling are specific to this application. |
-| StyleX | `node_modules/@stylexjs/stylex` | Meta | MIT. The compiler that the Astryx components are built with. |
+| Astryx | Removed on 6 December 2026 | Meta | MIT. Removed after the card corner menu was retired. |
+| StyleX | Removed on 6 December 2026 | Meta | MIT. Removed with Astryx. |
 | React, React DOM, React Router | `node_modules` | Meta, Remix Software | MIT |
 | Supabase JavaScript client | `node_modules/@supabase/supabase-js` | Supabase | MIT |
+| Newsreader, Plus Jakarta Sans, JetBrains Mono | `source/client/index.html` (Google Fonts) | Production Type, Tokotype, JetBrains | SIL Open Font License 1.1 |

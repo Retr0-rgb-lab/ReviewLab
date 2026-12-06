@@ -7,7 +7,6 @@
 // is a line that starts with "- ". The title has no marks.
 
 import { useId, useLayoutEffect, useRef } from 'react'
-import SpecularButton from './react-bits/SpecularButton.jsx'
 import WarmTooltip, { WarmTooltipGroup } from './react-bits/WarmTooltip.jsx'
 import './EditBoard.css'
 
@@ -67,6 +66,7 @@ export default function EditBoard({
     saving = false,
     error = null,
     canSave = false,
+    draftRestored = false,
     onTitleChange,
     onBodyChange,
     onFocusTitle,
@@ -155,6 +155,9 @@ export default function EditBoard({
     return (
         <section className="edit-board" aria-label="Edit card">
             <div className="edit-board__bar">
+                {draftRestored ? (
+                    <p className="edit-board__draft-note">Unsaved draft restored.</p>
+                ) : null}
                 <button
                     type="button"
                     className="edit-board__close"
@@ -182,7 +185,7 @@ export default function EditBoard({
                 <label className="edit-board__label" htmlFor={bodyId}>Body</label>
                 <WarmTooltipGroup>
                     <div className="edit-board__tools" role="toolbar" aria-label="Body style">
-                        <WarmTooltip content="Bold" side="top">
+                        <WarmTooltip content="Bold (Ctrl+B)" side="top">
                             <button
                                 type="button"
                                 className="edit-board__tool edit-board__tool--bold"
@@ -192,7 +195,7 @@ export default function EditBoard({
                                 Bold
                             </button>
                         </WarmTooltip>
-                        <WarmTooltip content="Italic" side="top">
+                        <WarmTooltip content="Italic (Ctrl+I)" side="top">
                             <button
                                 type="button"
                                 className="edit-board__tool edit-board__tool--italic"
@@ -202,7 +205,7 @@ export default function EditBoard({
                                 Italic
                             </button>
                         </WarmTooltip>
-                        <WarmTooltip content="List" side="top">
+                        <WarmTooltip content="Bullet list (Ctrl+Shift+L)" side="top">
                             <button
                                 type="button"
                                 className="edit-board__tool"
@@ -226,6 +229,22 @@ export default function EditBoard({
                         }
                         onBodyChange?.(field.value)
                     }}
+                    onKeyDown={(event) => {
+                        if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+                            return
+                        }
+                        const key = event.key.toLowerCase()
+                        if (key === 'b' && !event.shiftKey) {
+                            event.preventDefault()
+                            onBold()
+                        } else if (key === 'i' && !event.shiftKey) {
+                            event.preventDefault()
+                            onItalic()
+                        } else if (key === 'l' && event.shiftKey) {
+                            event.preventDefault()
+                            onList()
+                        }
+                    }}
                     onFocus={() => onFocusBody?.()}
                     onSelect={rememberSelection}
                     onKeyUp={rememberSelection}
@@ -236,20 +255,14 @@ export default function EditBoard({
             </div>
 
             <div className="edit-board__footer">
-                <SpecularButton
+                <button
                     type="button"
-                    size="sm"
-                    radius={999}
-                    textColor="#fffdf8"
-                    lineColor="#fffdf8"
-                    baseColor="#3f3f46"
-                    tint="#fffdf8"
-                    tintOpacity={0.08}
+                    className="edit-board__save"
                     disabled={!canSave || saving}
                     onClick={() => onSave?.()}
                 >
-                    {saving ? 'Saving' : 'Save'}
-                </SpecularButton>
+                    {saving ? 'Saving…' : 'Save'}
+                </button>
                 {error ? (
                     <p className="edit-board__error" role="alert">{error}</p>
                 ) : null}

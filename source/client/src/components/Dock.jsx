@@ -20,6 +20,7 @@ const DOCK_ACTIONS = [
 export default function Dock({
     visible = true,
     favoriteActive = false,
+    favoriteDisabled = false,
     onFavorite = null,
     onCreate = null,
     onEdit = null,
@@ -51,8 +52,11 @@ export default function Dock({
                         type="button"
                         className={`dock__button${active ? ' dock__button--active' : ''}`}
                         aria-label={action.label}
-                        title={action.label}
+                        title={action.id === 'favorite'
+                            ? (favoriteActive ? 'Remove from favorites' : 'Favorite this card')
+                            : action.label}
                         aria-pressed={action.id === 'favorite' ? favoriteActive : undefined}
+                        disabled={action.id === 'favorite' && favoriteDisabled}
                         onClick={() => handle?.()}
                     >
                         <span className="dock__icon" aria-hidden="true">
@@ -61,6 +65,7 @@ export default function Dock({
                                 size={20}
                                 strokeWidth={1.5}
                                 color="currentColor"
+                                fill={action.id === 'favorite' && active ? 'currentColor' : 'none'}
                             />
                         </span>
                         <span className="dock__label">{action.label}</span>

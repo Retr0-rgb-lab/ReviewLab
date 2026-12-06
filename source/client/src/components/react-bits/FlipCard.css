@@ -106,7 +106,7 @@
   opacity: 0;
   backface-visibility: visible;
   -webkit-backface-visibility: visible;
-  transition: opacity 200ms ease;
+  transition: opacity var(--rl-dur-mid) var(--rl-ease-standard);
 }
 
 .flip-card[data-fade='front'] .flip-card__face--front,
