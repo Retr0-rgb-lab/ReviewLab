@@ -11,15 +11,17 @@
 // The card is the same deck as the file view, including Mastered and Not
 // mastered. Escape leaves. There is no favorite button and no editor here.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Cancel01Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import ArcGallery, { rowSizeFor, wrapIndex } from '../components/ArcGallery.jsx'
 import MasteryMarks from '../components/MasteryMarks.jsx'
+import Overlay from '../components/Overlay.jsx'
 import { isOverlayOpen } from '../overlayStack.js'
 import { useLevel, writeCard } from '../dataStore.js'
-import { folderPath } from './routes.js'
+import { folderPath, statsPath } from './routes.js'
+import { firstCardWithMastery, passIsClosed, passSummaryText } from './reviewPass.js'
 import { errorText, orderLevel } from './treeHelpers.js'
 import './ZenView.css'
 
@@ -88,6 +90,11 @@ export default function ZenView({
     const message = errorText(stored.error, '')
     const [activeIndex, setActiveIndex] = useState(0)
     const [announcement, setAnnouncement] = useState('')
+    // A pass is the trip through every card of the level once. It is kept in
+    // the browser only: the ids that were seen, and whether the pass closed.
+    const [passDone, setPassDone] = useState(false)
+    const seenRef = useRef(new Set())
+    const zenRef = useRef(null)
 
     // The file view hands over its current card without putting the id in the
     // address. The id is read once for this history entry. A refresh has no
@@ -135,7 +142,20 @@ export default function ZenView({
         keepIndex.current = true
         handedCardId.current = null
         setActiveIndex(index)
-    }, [])
+        // The pass closes when the move lands on a card that was already seen
+        // and every card of the level has been seen. Moving back and forth
+        // over the same cards does not close it.
+        const card = cards[index]
+        if (!card) {
+            return
+        }
+        const seen = seenRef.current
+        const closed = seen.has(card.id) && passIsClosed(cards, seen)
+        seen.add(card.id)
+        if (closed) {
+            setPassDone(true)
+        }
+    }, [cards])
 
     // Leaving the zen mode returns to the file view of the level, at the card
     // that is in the focus.
@@ -149,6 +169,42 @@ export default function ZenView({
     }, [cards, folderId, navigate, safeIndex])
 
     const active = cards[safeIndex] || null
+    const firstUnmastered = useMemo(() => firstCardWithMastery(cards, 'unmastered'), [cards])
+
+    // A pass belongs to one level, so another level starts another pass.
+    useEffect(() => {
+        seenRef.current = new Set()
+        setPassDone(false)
+    }, [folderId])
+
+    // The card on screen counts as seen, whatever brought it there.
+    useEffect(() => {
+        if (active?.id) {
+            seenRef.current.add(active.id)
+        }
+    }, [active?.id])
+
+    // The pass goes on from the card that is on screen. The seen cards start
+    // again, so the next pass has to go through the level once more.
+    function keepGoing() {
+        seenRef.current = new Set(active?.id ? [active.id] : [])
+        setPassDone(false)
+    }
+
+    function startAtFirstNotMastered() {
+        if (!firstUnmastered) {
+            keepGoing()
+            return
+        }
+        const index = cards.findIndex((card) => card.id === firstUnmastered.id)
+        seenRef.current = new Set([firstUnmastered.id])
+        setPassDone(false)
+        if (index >= 0) {
+            keepIndex.current = true
+            handedCardId.current = null
+            setActiveIndex(index)
+        }
+    }
 
     async function applyMastery(cardId, mastery) {
         const card = cards.find((entry) => entry.id === cardId)
@@ -230,7 +286,7 @@ export default function ZenView({
     }, [exit])
 
     return (
-        <section className="zen-view" data-theme={theme}>
+        <section className="zen-view" data-theme={theme} ref={zenRef}>
             <div className="zen-view__controls">
                 <button
                     type="button"
@@ -270,6 +326,8 @@ export default function ZenView({
                         onFlip={() => {}}
                         narrow={zenNarrow}
                         theme={theme}
+                        keysEnabled={!passDone}
+                        dragEnabled={!passDone}
                     />
                 ) : null}
                 {status === 'ready' && active ? (
@@ -292,6 +350,53 @@ export default function ZenView({
             {status === 'loading' ? <p className="zen-view__message">Loading the cards…</p> : null}
             {status === 'error' ? <p className="zen-view__message" role="alert">{message}</p> : null}
             <div className="visually-hidden" aria-live="polite" aria-atomic="true">{announcement}</div>
+
+            {/* The end of a pass. It is the one moment the zen mode says
+                something, so it is a dialog and not a new button on the
+                screen. Nothing is written here: the numbers are counted from
+                the cards as they are now. */}
+            <Overlay
+                active={passDone}
+                id="pass-summary"
+                layerClassName="zen-view__summary-layer"
+                panelClassName="zen-view__summary"
+                labelledBy="pass-summary-title"
+                initialFocus="[data-overlay-initial-focus]"
+                inertContainer={zenRef}
+                dismissOnOutside={false}
+                onEscape={keepGoing}
+            >
+                <h2 className="zen-view__summary-title" id="pass-summary-title">
+                    One pass is done
+                </h2>
+                <p className="zen-view__summary-text">{passSummaryText(cards)}</p>
+                <div className="zen-view__summary-actions">
+                    <button
+                        type="button"
+                        className="zen-view__summary-button zen-view__summary-button--primary"
+                        data-overlay-initial-focus
+                        onClick={() => navigate(statsPath(folderId))}
+                    >
+                        See the numbers
+                    </button>
+                    {firstUnmastered ? (
+                        <button
+                            type="button"
+                            className="zen-view__summary-button"
+                            onClick={startAtFirstNotMastered}
+                        >
+                            Start again at the first not mastered
+                        </button>
+                    ) : null}
+                    <button
+                        type="button"
+                        className="zen-view__summary-button"
+                        onClick={keepGoing}
+                    >
+                        Keep going
+                    </button>
+                </div>
+            </Overlay>
         </section>
     )
 }

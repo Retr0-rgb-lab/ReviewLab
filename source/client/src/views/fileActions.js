@@ -127,6 +127,23 @@ export async function setMastery(cardId, mastery) {
     return { card: response.data }
 }
 
+export function clearMarksText(count) {
+    // One sentence for the confirmation of clearing a level. It states how
+    // many marks go and that no card is removed, because the word "clear"
+    // alone does not say what happens to the cards.
+    return `This clears ${plural(toCount(count), 'mark')} in this level. The cards stay.`
+}
+
+export async function clearLevelMarks(folderId) {
+    // Every marked card of one level goes back to unmarked. The cards of the
+    // folders below the level keep their marks.
+    const response = await callApi('api_clear_level_marks', { p_folder: folderId })
+    if (response.error) {
+        return { error: response.error }
+    }
+    return { cleared: toCount(response.data && response.data.cleared) }
+}
+
 export async function setFavorite(cardId, favorite) {
     // The favorite flag of a card: true or false. The flag sits on the card
     // next to the mastery, so changing it also moves the card to the top of the

@@ -69,6 +69,71 @@
     font-variant-numeric: tabular-nums;
 }
 
+.stats-view__rate-unmarked {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    color: var(--rl-ink-muted);
+    font-size: 0.82rem;
+}
+
+.stats-view__unmarked-dot {
+    width: 9px;
+    height: 9px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+}
+
+/* The ways to act on the three numbers. One of them is the main one, the
+   last two stay quiet. */
+.stats-view__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+}
+
+.stats-view__action {
+    min-height: var(--rl-tap-min);
+    padding: 8px 14px;
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-pill);
+    background: var(--rl-surface);
+    color: var(--rl-ink);
+    font: inherit;
+    cursor: pointer;
+    transition:
+        background-color var(--rl-dur-fast) var(--rl-ease-standard),
+        transform var(--rl-dur-fast) var(--rl-ease-standard);
+}
+
+.stats-view__action:hover {
+    background: var(--rl-surface-subtle);
+}
+
+.stats-view__action:active {
+    transform: scale(0.99);
+}
+
+.stats-view__action--primary {
+    border-color: var(--rl-primary);
+    background: var(--rl-primary);
+    color: var(--rl-canvas);
+}
+
+.stats-view__action--primary:hover {
+    background: var(--rl-primary);
+}
+
+.stats-view__action--quiet {
+    border-color: transparent;
+    background: transparent;
+    color: var(--rl-ink-muted);
+}
+
 .stats-view__column {
     display: flex;
     flex-direction: column;
@@ -230,8 +295,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .stats-view__unit {
+    .stats-view__unit,
+    .stats-view__action {
         transition: none;
+    }
+
+    .stats-view__action:active {
+        transform: none;
     }
 
     .stats-view__unit:active {

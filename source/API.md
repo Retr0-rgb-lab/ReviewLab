@@ -124,6 +124,7 @@ section.
 | 11 | `POST /rest/v1/rpc/api_set_mastery` | `p_id` uuid, `p_mastery` text | the updated card row | 200, 400, 404 |
 | 12 | `POST /rest/v1/rpc/api_set_favorite` | `p_id` uuid, `p_favorite` boolean | the updated card row | 200, 400, 404 |
 | 13 | `POST /rest/v1/rpc/api_delete_card` | `p_id` uuid | `{ deleted: true }` | 200, 404 |
+| 14 | `POST /rest/v1/rpc/api_clear_level_marks` | `p_folder` uuid | `{ cleared }` | 200, 404 |
 
 ### 4.1 Reads
 
@@ -218,6 +219,12 @@ the last change. A `p_favorite` of `null` is refused with `400` and
 
 **`api_delete_card(p_id)`** deletes one card.
 
+**`api_clear_level_marks(p_folder)`** sets every marked card of one level back to
+`unmarked` and returns the number of cards it cleared. Only the cards that sit
+directly in the level are touched, which is the same set of cards the statistics
+of that level count. A card that is already unmarked is not written, so its
+`updated_at` does not move. The function is the way a new round of review starts.
+
 ## 5. Access rules
 
 `source/server/policies.sql` grants the `anon` role no direct access to the
@@ -249,6 +256,10 @@ Existing database that already has the tables from an earlier `schema.sql`:
 run `source/database/api.sql` only. It is idempotent and contains a small
 migration block that adds the `ord` and `favorite` columns if they are missing.
 
+Existing database that already has the API and needs only the way to clear the
+marks of a level: run `source/database/migrations/20261207_add_clear_level_marks.sql`.
+It adds `api_clear_level_marks` and grants it, and it can be run more than once.
+
 Existing database that already has the API and needs only the favorite flag:
 run `source/database/migrations/20261122_add_favorite.sql`. It adds the column,
 adds `api_set_favorite`, replaces the functions that return cards so that they
@@ -261,5 +272,5 @@ After applying, the database should answer:
 select count(*) from pg_proc where proname like 'api\_%';
 ```
 
-The number must be 17: the thirteen functions of section 4, the three validation
+The number must be 18: the fourteen functions of section 4, the three validation
 helpers of section 3 and the error helper `api_fail`.

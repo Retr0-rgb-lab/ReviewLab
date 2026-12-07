@@ -10,11 +10,14 @@ import { useNavigate } from 'react-router-dom'
 import MasteryDial from '../components/MasteryDial.jsx'
 import EmptyCardMark from '../components/EmptyCardMark.jsx'
 import FileTree from '../components/FileTree.jsx'
+import Overlay from '../components/Overlay.jsx'
 import TopBar from '../components/TopBar.jsx'
-import { folderPath } from './routes.js'
-import { loadLevel, loadTree, useLevel, useTree } from '../dataStore.js'
+import { folderPath, zenPath } from './routes.js'
+import { clearMarks, loadLevel, loadTree, useLevel, useTree } from '../dataStore.js'
+import { clearMarksText } from './fileActions.js'
+import { firstCardWithMastery } from './reviewPass.js'
 import { useTreePanel } from './useTreePanel.js'
-import { ancestorChain, orderLevel } from './treeHelpers.js'
+import { ancestorChain, errorText, orderLevel, plural } from './treeHelpers.js'
 import './StatsView.css'
 
 // A card counts as marked when it is mastered or not mastered. An unmarked card is not a mistake.
@@ -23,6 +26,15 @@ export function markedCount(cards) {
         return 0
     }
     return cards.filter((card) => card?.mastery === 'mastered' || card?.mastery === 'unmastered').length
+}
+
+// The cards of the level that carry no mark at all. An unmarked card is not
+// a mistake, so this number is shown in a quiet way and is never red.
+export function unmarkedCount(cards) {
+    if (!Array.isArray(cards)) {
+        return 0
+    }
+    return cards.length - markedCount(cards)
 }
 
 // The rounded completion rate of the level. A level without cards has no rate at all.
@@ -107,6 +119,12 @@ export default function StatsView({
     const masteredList = useMemo(() => masteredCards(levelCards), [levelCards])
     const mastered = masteredList.length
     const notMastered = pending.length
+    const unmarked = unmarkedCount(levelCards)
+    const firstUnmastered = useMemo(() => firstCardWithMastery(levelCards, 'unmastered'), [levelCards])
+    const firstUnmarked = useMemo(() => firstCardWithMastery(levelCards, 'unmarked'), [levelCards])
+    const [clearOpen, setClearOpen] = useState(false)
+    const [clearing, setClearing] = useState(false)
+    const [clearProblem, setClearProblem] = useState('')
 
     const chain = tree.status === 'ready' ? ancestorChain(tree.folders, folder) : []
     const folderCount = useMemo(() => {
@@ -141,6 +159,31 @@ export default function StatsView({
             return
         }
         navigate(folderPath(folder.id, card.id))
+    }
+
+    // Clearing the marks of the level is the way a new round starts, so it
+    // asks first and states how many marks go.
+    function openClear() {
+        setClearProblem('')
+        setClearOpen(true)
+    }
+
+    function closeClear() {
+        if (clearing) {
+            return
+        }
+        setClearOpen(false)
+    }
+
+    async function confirmClear() {
+        setClearing(true)
+        const result = await clearMarks(folderId)
+        setClearing(false)
+        if (result && result.error) {
+            setClearProblem(errorText(result.error, 'The marks could not be cleared.'))
+            return
+        }
+        setClearOpen(false)
     }
 
     if (stored.status === 'error' && !stored.folder) {
@@ -194,6 +237,7 @@ export default function StatsView({
                             size={narrow ? 148 : 220}
                             showLabels={false}
                             marks
+                            caption="Mastery share"
                             theme={theme}
                         />
                         <p className="stats-view__rate">
@@ -201,9 +245,58 @@ export default function StatsView({
                                 {rate == null ? 'No cards' : `Completion ${rate}%`}
                             </span>
                             <span className="stats-view__rate-detail">
-                                {rate == null ? '' : `${marked} of ${total} marked`}
+                                {rate == null ? '' : `${marked} of ${plural(total, 'card')} marked`}
+                            </span>
+                            <span className="stats-view__rate-unmarked">
+                                <span className="stats-view__unmarked-dot" aria-hidden="true" />
+                                {`${plural(unmarked, 'card')} unmarked`}
                             </span>
                         </p>
+                        {/* The three numbers above say how the level stands.
+                            These are the ways to act on them. */}
+                        <div className="stats-view__actions">
+                            <button
+                                type="button"
+                                className="stats-view__action stats-view__action--primary"
+                                onClick={() => navigate(zenPath(folderId))}
+                            >
+                                Review this level
+                            </button>
+                            {firstUnmastered ? (
+                                <button
+                                    type="button"
+                                    className="stats-view__action"
+                                    onClick={() => navigate(zenPath(folderId, firstUnmastered.id))}
+                                >
+                                    Start at the first not mastered
+                                </button>
+                            ) : null}
+                            {firstUnmarked ? (
+                                <button
+                                    type="button"
+                                    className="stats-view__action"
+                                    onClick={() => navigate(zenPath(folderId, firstUnmarked.id))}
+                                >
+                                    Start at the first unmarked
+                                </button>
+                            ) : null}
+                            <button
+                                type="button"
+                                className="stats-view__action stats-view__action--quiet"
+                                onClick={() => navigate(folderPath(folderId))}
+                            >
+                                Open this level
+                            </button>
+                            {marked > 0 ? (
+                                <button
+                                    type="button"
+                                    className="stats-view__action stats-view__action--quiet"
+                                    onClick={openClear}
+                                >
+                                    Clear the marks of this level
+                                </button>
+                            ) : null}
+                        </div>
                     </div>
                     {masteredList.length > 0 ? (
                         <CardColumn
@@ -225,6 +318,45 @@ export default function StatsView({
                     ) : null}
                 </div>
             )}
+
+            <Overlay
+                active={clearOpen}
+                id="clear-marks"
+                layerClassName="confirm-layer"
+                panelClassName="confirm-dialog"
+                labelledBy="clear-marks-title"
+                initialFocus="[data-overlay-initial-focus]"
+                restoreSelector=".stats-view__action--primary"
+                inertContainer={statsRef}
+                onDismiss={closeClear}
+                onEscape={closeClear}
+            >
+                <h2 className="confirm-dialog__title" id="clear-marks-title">
+                    Clear the marks of this level?
+                </h2>
+                <p className="confirm-dialog__text">{clearMarksText(marked)}</p>
+                {clearProblem ? (
+                    <p className="confirm-dialog__text" role="alert">{clearProblem}</p>
+                ) : null}
+                <div className="confirm-dialog__actions">
+                    <button
+                        type="button"
+                        className="confirm-dialog__button"
+                        data-overlay-initial-focus
+                        onClick={closeClear}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        className="confirm-dialog__button confirm-dialog__button--danger"
+                        disabled={clearing}
+                        onClick={confirmClear}
+                    >
+                        {clearing ? 'Clearing…' : 'Clear the marks'}
+                    </button>
+                </div>
+            </Overlay>
 
             {panel.treeOn ? (
                 <FileTree

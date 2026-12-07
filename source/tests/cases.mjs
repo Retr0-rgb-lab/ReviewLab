@@ -24,6 +24,8 @@ import { visibleTreeRows } from '../client/src/components/FileTree.jsx'
 import { isOverlayOpen, pushOverlay, topOverlayId } from '../client/src/overlayStack.js'
 
 import {
+    clearLevelMarks,
+    clearMarksText,
     createCard,
     createFolder,
     deleteCard,
@@ -45,7 +47,8 @@ import {
     toggleNumberedList,
     toggleWrap,
 } from '../client/src/views/editFormatting.js'
-import { completionRate, markedCount, rateSummary, unmasteredCards } from '../client/src/views/StatsView.jsx'
+import { completionRate, markedCount, rateSummary, unmarkedCount, unmasteredCards } from '../client/src/views/StatsView.jsx'
+import { firstCardWithMastery, passIsClosed, passSummaryText } from '../client/src/views/reviewPass.js'
 import { rowName, rowPath } from '../client/src/components/SearchPalette.jsx'
 import { masteryShare } from '../client/src/components/MasteryDial.jsx'
 import { dragStepDirection, rowSizeFor, wrapIndex } from '../client/src/components/ArcGallery.jsx'
@@ -800,4 +803,74 @@ check('C.6', 'card dimensions stay safe at 360px and enlarge across breakpoints'
     assert.ok(narrow.w <= 270 && narrow.h >= 240, `Expected narrow size safe for 360px, got ${JSON.stringify(narrow)}`)
     assert.ok(narrow.w < mid.w && mid.w < desk.w && desk.w < wide.w)
     assert.ok(narrow.h < mid.h && mid.h < desk.h && desk.h < wide.h)
+})
+
+// --------------------------------------------------------- the review pass
+
+check('U.12', 'the unmarked cards of a level are counted on their own', () => {
+    const cards = [
+        { mastery: 'mastered' },
+        { mastery: 'unmastered' },
+        { mastery: 'unmarked' },
+        { mastery: 'unmarked' },
+    ]
+    assert.equal(unmarkedCount(cards), 2)
+    assert.equal(unmarkedCount([]), 0)
+    assert.equal(unmarkedCount(null), 0)
+})
+
+check('P.1', 'a pass is closed when every card of the level has been seen', () => {
+    const cards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    assert.equal(passIsClosed(cards, new Set(['a', 'b'])), false)
+    assert.equal(passIsClosed(cards, new Set(['a', 'b', 'c'])), true)
+    // A card that left the level does not keep the pass open.
+    assert.equal(passIsClosed([{ id: 'a' }], new Set(['a', 'b'])), true)
+    // A level without cards is never closed.
+    assert.equal(passIsClosed([], new Set(['a'])), false)
+})
+
+check('P.2', 'the sentence of a closed pass states the three numbers of the level', () => {
+    const cards = [{ mastery: 'mastered' }, { mastery: 'unmastered' }, { mastery: 'unmarked' }]
+    assert.equal(
+        passSummaryText(cards),
+        'You have been through 3 cards in this level: 1 mastered, 1 not mastered, 1 unmarked.',
+    )
+    assert.match(passSummaryText([{ mastery: 'mastered' }]), /1 card in this level/)
+    assert.equal(passSummaryText([]), 'You have been through 0 cards in this level: 0 mastered, 0 not mastered, 0 unmarked.')
+})
+
+check('P.3', 'the first card of a state is the oldest card of the level with that state', () => {
+    const cards = [
+        { id: 'late', mastery: 'unmastered', created_at: '2026-11-03T00:00:00Z' },
+        { id: 'early', mastery: 'unmastered', created_at: '2026-11-01T00:00:00Z' },
+        { id: 'marked', mastery: 'mastered', created_at: '2026-11-02T00:00:00Z' },
+    ]
+    assert.equal(firstCardWithMastery(cards, 'unmastered').id, 'early')
+    assert.equal(firstCardWithMastery(cards, 'mastered').id, 'marked')
+    assert.equal(firstCardWithMastery(cards, 'unmarked'), null)
+})
+
+check('A.11', 'clearing the marks of a level calls the API with the folder', async () => {
+    resetCalls()
+    const result = await clearLevelMarks('f1')
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].name, 'api_clear_level_marks')
+    assert.deepEqual(calls[0].params, { p_folder: 'f1' })
+    assert.equal(result.error, undefined)
+    assert.equal(result.cleared, 0)
+    resetCalls()
+})
+
+check('U.13', 'the sentence of clearing states the number of marks and keeps the cards', () => {
+    assert.equal(clearMarksText(12), 'This clears 12 marks in this level. The cards stay.')
+    assert.equal(clearMarksText(1), 'This clears 1 mark in this level. The cards stay.')
+})
+
+check('V.7', 'the endpoint that clears the marks is defined, granted and documented', () => {
+    const api = readFileSync(resolve(__SOURCE_DIR__, 'database', 'api.sql'), 'utf8')
+    const policies = readFileSync(resolve(__SOURCE_DIR__, 'server', 'policies.sql'), 'utf8')
+    const doc = readFileSync(resolve(__SOURCE_DIR__, 'API.md'), 'utf8')
+    assert.match(api, /create or replace function api_clear_level_marks\(p_folder uuid\)/)
+    assert.match(policies, /grant execute on function api_clear_level_marks\(uuid\) to anon;/)
+    assert.match(doc, /api_clear_level_marks/)
 })

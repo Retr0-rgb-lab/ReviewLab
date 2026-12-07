@@ -89,6 +89,85 @@
     text-align: center;
 }
 
+/* The dialog that closes a pass. It covers the whole zen mode, so the
+   corner buttons and the card stay out of reach while it is open. */
+.zen-view__summary-layer {
+    position: absolute;
+    inset: 0;
+    z-index: var(--rl-z-dialog);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: var(--rl-scrim);
+}
+
+.zen-view__summary-layer__scrim {
+    position: absolute;
+    inset: 0;
+}
+
+.zen-view__summary {
+    position: relative;
+    z-index: 1;
+    width: min(440px, 100%);
+    padding: 22px;
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-xl);
+    background: var(--rl-surface);
+    box-shadow: var(--rl-shadow-dialog);
+}
+
+.zen-view__summary-title {
+    margin: 0 0 8px;
+    font-family: var(--rl-font-serif);
+    font-size: 1.15rem;
+    font-weight: 500;
+}
+
+.zen-view__summary-text {
+    margin: 0 0 16px;
+    color: var(--rl-ink-muted);
+}
+
+.zen-view__summary-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.zen-view__summary-button {
+    min-height: var(--rl-tap-min);
+    padding: 8px 14px;
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-pill);
+    background: var(--rl-surface);
+    color: var(--rl-ink);
+    font: inherit;
+    cursor: pointer;
+    transition:
+        background-color var(--rl-dur-fast) var(--rl-ease-standard),
+        transform var(--rl-dur-fast) var(--rl-ease-standard);
+}
+
+.zen-view__summary-button:hover {
+    background: var(--rl-surface-subtle);
+}
+
+.zen-view__summary-button:active {
+    transform: scale(0.99);
+}
+
+.zen-view__summary-button--primary {
+    border-color: var(--rl-primary);
+    background: var(--rl-primary);
+    color: var(--rl-canvas);
+}
+
+.zen-view__summary-button--primary:hover {
+    background: var(--rl-primary);
+}
+
 @media (max-width: 480px) {
     .zen-view__controls {
         top: 14px;
@@ -98,8 +177,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .zen-view__button {
+    .zen-view__button,
+    .zen-view__summary-button {
         transition: none;
+    }
+
+    .zen-view__summary-button:active {
+        transform: none;
     }
 
     .zen-view__button:hover,

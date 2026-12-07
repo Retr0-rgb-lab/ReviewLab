@@ -4,7 +4,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import { errorText } from './api.js'
-import { renameCard, setFavorite, setMastery, updateCardBody } from './views/fileActions.js'
+import { clearLevelMarks, renameCard, setFavorite, setMastery, updateCardBody } from './views/fileActions.js'
 import { fetchLevel, fetchRootFolder, fetchTree } from './views/levelActions.js'
 import { orderLevel } from './views/treeHelpers.js'
 import { validateBody, validateTitle } from './views/validation.js'
@@ -433,6 +433,36 @@ export function writeCard(folderId, cardId, patch) {
         await loadLevel(folderId, { force: true, touchTree: true })
         return { ok: true, card }
     })
+}
+
+// Every marked card of one level goes back to unmarked. A mark that is still
+// on its way to the server must not come back after the level is cleared, so
+// the pending marks of the level are dropped before the level is read again.
+export async function clearMarks(folderId) {
+    if (!folderId) {
+        return { error: problem(400, 'NO_LEVEL', 'There is no level to clear.') }
+    }
+    const result = await clearLevelMarks(folderId)
+    if (result && result.error) {
+        reportProblem(result.error)
+        return result
+    }
+    const entry = levels.get(folderId)
+    if (entry) {
+        const pending = {}
+        for (const [cardId, fields] of Object.entries(entry.pending)) {
+            const rest = { ...fields }
+            delete rest.mastery
+            if (Object.keys(rest).length) {
+                pending[cardId] = rest
+            }
+        }
+        entry.pending = pending
+    }
+    treeState.dirty = true
+    clearProblem()
+    await loadLevel(folderId, { force: true, touchTree: true })
+    return result
 }
 
 export function useLevel(folderId) {

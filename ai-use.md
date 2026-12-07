@@ -319,6 +319,33 @@ Material Design 3 pill formatting toolbar and underline/strikethrough/ordered-li
 | Antigravity (Gemini) | `source/client/src/components/MasteryMarks.jsx`, `MasteryMarks.css`, `source/client/src/views/FileView.css`, `ZenView.jsx` | Scaled and aligned the four bottom card action buttons, updated desktop/mobile stage offsets and center heights, and synchronized narrow `ZenView` mark dimensions (`zenSizeFor`). |
 | Antigravity (Gemini) | `source/tests/cases.mjs`, `ai-use.md` | Added check `C.6` for `rowSizeFor` viewport bounds (72 checks total) and updated the verification record. |
 
+## MiniMax Code, 7 December 2026
+
+The review pass. A UX review of the statistics view found three gaps: there was
+no way to start a new round, the zen mode never said that a pass was over, and
+the statistics view was a dead end. This round closes those three gaps on the
+branch `feature/review-pass`. No round history is stored; the statistics still
+count the cards as they are now.
+
+| Tool | File | Purpose |
+|---|---|---|
+| MiniMax Code | `source/database/api.sql` | The function `api_clear_level_marks(p_folder)`, which sets the marked cards of one level back to unmarked and returns how many cards it cleared. |
+| MiniMax Code | `source/server/policies.sql` | The grant of `api_clear_level_marks` to the anon role. |
+| MiniMax Code | `source/database/migrations/20261207_add_clear_level_marks.sql` | New file. The same function and its grant, for a database that is already live. |
+| MiniMax Code | `source/API.md` | Endpoint 14 in the table, its description, the count of functions (18) and the note about the new migration. |
+| MiniMax Code | `source/client/src/views/fileActions.js` | `clearLevelMarks` and the sentence `clearMarksText` of the confirmation. |
+| MiniMax Code | `source/client/src/dataStore.js` | `clearMarks`, which drops the pending marks of the level and reads the level again. |
+| MiniMax Code | `source/client/src/views/reviewPass.js` | New file. The pure functions of a pass: `passIsClosed`, `passSummaryText`, `firstCardWithMastery`. |
+| MiniMax Code | `source/client/src/views/StatsView.jsx` | `unmarkedCount`, the unmarked line, the `Mastery share` caption, the actions that start a review, and the confirmation that clears the marks of the level. |
+| MiniMax Code | `source/client/src/views/StatsView.css` | The unmarked line and the action buttons. |
+| MiniMax Code | `source/client/src/components/MasteryDial.jsx`, `MasteryDial.css` | The optional `caption` under the ring, and a sentence for screen readers that carries the two numbers in words. |
+| MiniMax Code | `source/client/src/views/ZenView.jsx`, `ZenView.css` | The pass: the cards that were seen, the dialog that appears when the pass closes, and the three actions in it. |
+| MiniMax Code | `source/tests/cases.mjs` | Seven checks: `U.12`, `P.1`, `P.2`, `P.3`, `A.11`, `U.13` and `V.7`. |
+| MiniMax Code | `docs/specs/2026-11-12-reviewlab-requirements.md` | Section 10, the revision of 7 December 2026: what a pass is, the dialog at the end of a pass, the entries that start a review, and clearing the marks of a level. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-stats-view-spec.md` | The revision of 7 December 2026: the action area, the unmarked line, the caption, the screen reader sentence, the confirmation, and the two "not done" items that were amended. |
+| MiniMax Code | `docs/specs/2026-11-30-reviewlab-zen-mode-spec.md` | The revision of 7 December 2026: the end of a pass, the exception to D2, the position indicator that is now allowed, and what is still not done. |
+| MiniMax Code | `ai-use.md` | This record. |
+
 ## How the code was verified
 
 The specification and the assessment guide ask how the AI written code was
@@ -345,6 +372,15 @@ checked. These are the checks that were run.
   arguments that the client sends to the API, the order of a level, gesture
   direction rules, collapsible file-tree rows, card formatting helpers, the
   route helpers and the CSS class names.
+- The functions of the client on `feature/review-pass`: `cd source && npm test` runs
+  79 checks. 79 passed, 0 failed on 7 December 2026. The seven new ones cover the
+  count of the unmarked cards, the closing of a pass, the sentence of a pass, the
+  first card of a state, the call that clears the marks, the sentence of that
+  confirmation, and the presence of the new endpoint in `api.sql`, in
+  `policies.sql` and in `API.md`.
+- The new SQL of `feature/review-pass` was **not** applied to the live database.
+  Until `api_clear_level_marks` is applied there, the browser answers a clear
+  with the message that asks for `api.sql` to be run.
 - The application in a browser: on 21 November 2026 the built application was
   served and the path of the test plan was walked through against the live
   database, at the level of the document and of the state of the controls. The

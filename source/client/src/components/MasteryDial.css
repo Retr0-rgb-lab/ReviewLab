@@ -127,6 +127,16 @@
     color: var(--rl-danger);
 }
 
+.mastery-dial__caption {
+    margin: 0;
+    font-family: var(--rl-font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--rl-ink-muted);
+}
+
 .mastery-dial__hint {
     margin: 0;
     font-family: var(--rl-font-mono);

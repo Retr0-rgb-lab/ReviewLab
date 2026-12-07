@@ -402,7 +402,7 @@ them as well.
 - There is no login. The deployment serves one shared tree, and anybody who
   knows the address can change it. The rules of the database still hold for
   every client, because the access rules let the `anon` role call the
-  thirteen functions of the API and nothing else.
+  fourteen functions of the API and nothing else.
 - The favorites filter shows only the favorite cards of the current level.
   Folders stay enterable, the ring keeps counting the whole level, the filter
   stays on when the level changes, and it is off again after a refresh or
@@ -436,6 +436,32 @@ pointer and the keyboard. The checks below passed after the fixes they name.
 | File tree | Open, double-click a folder, `Esc`, then `Ctrl+K` | The name field opens and cancels without a write; `Ctrl+K` closes the tree and opens the search |
 | Theme | Switch to Dark, reload, switch back | The theme survives the reload and applies to every view |
 | Widths | 1440, 768 and 360 | No width scrolls sideways; the top-bar controls are 44px tall at 360 |
+
+## 13. The review pass (branch `feature/review-pass`, 7 December 2026)
+
+These rows are for the three gaps the UX review found: no way to start a new
+round, no moment that says a pass is over, and a statistics view that was a
+dead end. None of them has been walked through in a browser yet, so every row
+says so.
+
+| # | What to do | What should happen | Result |
+|---|---|---|---|
+| 13.1 | Open the statistics of a level that has cards | The ring panel shows `Mastery share`, the completion rate with its numerator and denominator, the unmarked line, and `Review this level` | NOT WALKED THROUGH |
+| 13.2 | Click `Review this level` | The zen mode opens on the oldest card of the level | NOT WALKED THROUGH |
+| 13.3 | In a level with a card that is not mastered, click `Start at the first not mastered` | The zen mode opens on that card | NOT WALKED THROUGH |
+| 13.4 | Click `Start at the first unmarked` | The zen mode opens on the oldest unmarked card | NOT WALKED THROUGH |
+| 13.5 | Go through every card of the level once and move on once more | The dialog `One pass is done` appears with the three numbers of the level | NOT WALKED THROUGH |
+| 13.6 | In that dialog press `ArrowRight`, drag, and press `1` | Nothing happens: the card does not change and no mark is written | NOT WALKED THROUGH |
+| 13.7 | In that dialog press `Esc` | The dialog closes and the zen mode stays; the pass starts again from the card on screen | NOT WALKED THROUGH |
+| 13.8 | In that dialog click `See the numbers` | The statistics view of the level opens | NOT WALKED THROUGH |
+| 13.9 | In that dialog click `Start again at the first not mastered` | The oldest card that is not mastered opens and the pass starts again | NOT WALKED THROUGH |
+| 13.10 | Move back and forth over the same two cards | The dialog does not appear | NOT WALKED THROUGH |
+| 13.11 | In the statistics view click `Clear the marks of this level`, then Cancel | The confirmation states how many marks go and that the cards stay; Cancel leaves the marks | NOT WALKED THROUGH |
+| 13.12 | The same, then `Clear the marks` | Every marked card of the level becomes unmarked, the cards stay, and the ring shows 0% with the neutral track | NOT WALKED THROUGH |
+| 13.13 | The same in a level whose folder below it has marked cards | The cards of the folder below keep their marks | NOT WALKED THROUGH |
+| 13.14 | `POST /rest/v1/rpc/api_clear_level_marks` with a folder id that does not exist | 404 with `NOT_FOUND` | NOT WALKED THROUGH |
+| 13.15 | The same call without applying `api_clear_level_marks` to the database first | The browser shows the sentence that asks for `api.sql` to be run | NOT WALKED THROUGH |
+| 13.16 | All of the above at 360px | No sideways scroll; every new button is at least 44px tall | NOT WALKED THROUGH |
 
 Four defects were found and fixed in this pass: the root read race, the
 unsaved prompt that put the focus on Cancel when Save was available, the

@@ -758,3 +758,38 @@ begin
     return jsonb_build_object('deleted', true);
 end;
 $$;
+
+-- api_clear_level_marks: set the marked cards of one level back to unmarked.
+--
+-- This is how a new round of review starts. Only the cards that sit directly
+-- in the level are touched, because the statistics of a level count those
+-- cards only; the cards of the folders below it keep their marks.
+--
+-- A card that is already unmarked is not written, so its updated_at does not
+-- move. The number of cards that were cleared comes back, so the confirmation
+-- can state it.
+create or replace function api_clear_level_marks(p_folder uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+    v_cleared int;
+begin
+    perform 1 from folders f where f.id = p_folder;
+
+    if not found then
+        perform api_fail(404, 'NOT_FOUND', 'That folder does not exist.');
+    end if;
+
+    update cards c
+    set mastery = 'unmarked'
+    where c.folder_id = p_folder
+      and c.mastery <> 'unmarked';
+
+    get diagnostics v_cleared = row_count;
+
+    return jsonb_build_object('cleared', v_cleared);
+end;
+$$;

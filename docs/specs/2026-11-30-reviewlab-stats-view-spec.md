@@ -731,3 +731,28 @@ Completion 67%              ← 标题行：标签 + 百分比
 - `docs/specs/2026-11-30-reviewlab-architecture-spec.md` —— 路由字符串集中化、共享组件的边界。
 - React Bits `CometDial`：<https://github.com/DavidHDev/react-bits/tree/main/src/content/Micro/CometDial>
 - WCAG 2.2 SC 1.4.1 / 1.4.11 / 2.4.11 / 2.4.13 / 2.5.5 / 2.5.8。
+
+---
+
+## 2026-12-07 修订（feature/review-pass）
+
+与 `2026-11-12` 第 10 节的修订一起生效。这一轮补的是「看完结果之后做什么」。
+
+**新增**
+
+- 圆环面板里的动作区（`.stats-view__actions`）：`Review this level`（主动作）、`Start at the first not mastered`（N > 0 时）、`Start at the first unmarked`（U > 0 时）、`Open this level`、`Clear the marks of this level`（已标记张数 > 0 时）。每个按钮的可点高度不小于 44px。
+- 完成率块的第三行：未标记张数，灰色，带空心圆。文案是 `N card unmarked` / `N cards unmarked`。
+- `MasteryDial` 的 `caption` prop，统计页传 `Mastery share`。它说明环心的分母是已标记的卡。
+- 圆环两个数的读屏句子（`.visually-hidden`），可见的两个数字改为 `aria-hidden`。
+- 清除标记的确认对话框，复用 `confirm-layer` / `confirm-dialog`，焦点先落在 Cancel，关闭后焦点回到主动作。
+
+**改动**
+
+- 「不做的事」里的「不在统计页改任何数据」改为：**清除本层标记是唯一在统计页发起的写操作**，改掌握、改标题、改正文仍然在普通视图里做。
+- 「不做的事」里的「不进禅模式」改为：**清单里的一行仍然进普通视图**；新增的主动作进禅模式。
+- 「不存历史」不变：清除标记只是把卡片状态写回 `unmarked`，不建记录表。
+
+**这一轮没有做的**
+
+- 清单行的答案预览仍然默认显示。它会在点进去之前把答案露出来，留给下一轮决定。
+- 没有把「再点一次当前状态取消标记」加进来（会改 2026-11-12 第 4 节的计数规则）。

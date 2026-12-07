@@ -30,6 +30,7 @@ export default function MasteryDial({
     showLabels = true,
     marks = false,
     hint = '',
+    caption = '',
     onOpen = null,
     theme = 'White',
     className = '',
@@ -79,7 +80,11 @@ export default function MasteryDial({
                     ) : (
                         dial
                     )}
-                    <div className="mastery-dial__counts">
+                    {caption ? <p className="mastery-dial__caption">{caption}</p> : null}
+                    {/* The two numbers are drawn next to a tick and a cross
+                        that a screen reader skips, so the sentence below
+                        carries the same two numbers in words. */}
+                    <div className="mastery-dial__counts" aria-hidden="true">
                         <span className="mastery-dial__count mastery-dial__count--master">
                             {marks ? <HugeiconsIcon icon={Tick02Icon} size={14} aria-hidden="true" /> : null}
                             {m}
@@ -89,6 +94,7 @@ export default function MasteryDial({
                             {n}
                         </span>
                     </div>
+                    <span className="visually-hidden">{`${m} mastered, ${n} not mastered`}</span>
                 </div>
                 {showLabels ? <span className="mastery-dial__label mastery-dial__label--not-mastered">Not Mastered</span> : null}
             </div>
