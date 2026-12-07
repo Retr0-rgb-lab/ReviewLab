@@ -304,6 +304,17 @@ Three-batch UI/UX, interaction physics, accessibility, and CSS consolidation pas
 | Antigravity (Gemini) | `source/client/src/views.css`, `TopBar.css`, `CardWheel.css`, `FavoritesRail.css`, `Dock.css`, `EditBoard.css`, `FileTree.css`, `MasteryDial.css`, `MasteryMarks.css`, `SearchPalette.css`, `StatsView.css`, `ZenView.css`, `ArcGallery.css`, `ArcGallery.jsx`, `FileView.jsx`, `StatsView.jsx` | Warm Paper art-direction refinement: three-voice editorial typography, subtle SVG desk paper grain, distinct front/back index-card anatomy with ruled answer header and flip micro-hint, receding peripheral chrome, paper-crisp spring damping, and lifted drag shadows. |
 | Antigravity (Gemini) | `README.md`, `ai-use.md` | Updated third-party asset removals, Google Fonts attribution, and verification records. |
 
+## Antigravity (Gemini), 7 December 2026
+
+Material Design 3 pill formatting toolbar and underline/strikethrough/ordered-list support in `EditBoard`.
+
+| Tool | File | Purpose |
+|---|---|---|
+| Antigravity (Gemini) | `source/client/src/views/editFormatting.js` | Pure formatting helpers (`toggleWrap`, `toggleBulletList`, `toggleNumberedList`, `clearFormatting`, `detectActiveMarks`). |
+| Antigravity (Gemini) | `source/client/src/components/EditBoard.jsx`, `EditBoard.css` | Material Design 3 pill toolbar (`.md-toolbar`) with Hugeicons, active tonal shape morphing, keyboard shortcuts (`Ctrl+U`, `Ctrl+Shift+X`, `Ctrl+Shift+O`, `Ctrl+\`), and roving arrow navigation. |
+| Antigravity (Gemini) | `source/client/src/views/cardBody.jsx`, `StatsView.jsx`, `ArcGallery.css` | Added `__underline__`, `~~strikethrough~~`, and numbered `<ol>` rendering, preview stripping, and typography styles. |
+| Antigravity (Gemini) | `source/tests/cases.mjs`, `ai-use.md` | Added checks `E.2` and `E.3` (71 checks total) and updated verification record. |
+
 ## How the code was verified
 
 The specification and the assessment guide ask how the AI written code was
@@ -322,14 +333,14 @@ checked. These are the checks that were run.
   browser does. 21 passed, 0 failed. They cover the status codes, the error
   codes, the limits of the names and of the bodies, the count of a delete and
   the refusal of a direct write to the tables.
-- The functions of the client: `cd source && npm test` runs 69 checks of the
+- The functions of the client: `cd source && npm test` runs 71 checks of the
   pure functions, with the Supabase client replaced by a stub that records the
-  calls. 69 passed, 0 failed on 6 December 2026. They cover the rules of the
+  calls. 71 passed, 0 failed on 7 December 2026. They cover the rules of the
   search (including match highlighting and body snippets), the validation, the
   counters of the statistics, the sentence of the delete confirmation, the
   arguments that the client sends to the API, the order of a level, gesture
-  direction rules, collapsible file-tree rows, the route helpers and the CSS
-  class names.
+  direction rules, collapsible file-tree rows, card formatting helpers, the
+  route helpers and the CSS class names.
 - The application in a browser: on 21 November 2026 the built application was
   served and the path of the test plan was walked through against the live
   database, at the level of the document and of the state of the controls. The

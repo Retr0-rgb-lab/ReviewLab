@@ -87,47 +87,84 @@
     color: var(--rl-ink-muted);
 }
 
-.edit-board__tools {
-    display: flex;
+/* Material Design 3 floating/pill formatting toolbar adapted to Warm Paper. */
+.md-toolbar {
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 48px;
+    padding: 4px 6px;
+    margin-bottom: 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-pill);
+    background: var(--rl-surface-raised);
+    box-shadow: var(--rl-shadow-popover);
 }
 
-.edit-board__tool {
+.md-toolbar__group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.md-toolbar__divider {
+    flex: none;
+    width: 1px;
+    height: 22px;
+    margin: 0 4px;
+    background: var(--rl-line-strong);
+    opacity: 0.45;
+}
+
+.md-toolbar__btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 36px;
-    padding: 4px 12px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
     box-sizing: border-box;
-    font: inherit;
-    font-size: 0.84rem;
-    line-height: 1;
-    color: var(--rl-ink);
-    background: var(--rl-surface-raised);
-    border: 1px solid var(--rl-line);
+    border: 0;
     border-radius: 999px;
+    background: transparent;
+    color: var(--rl-ink-muted);
     cursor: pointer;
-    transition: transform var(--rl-dur-fast) var(--rl-ease-standard), border-color var(--rl-dur-fast) var(--rl-ease-standard);
+    transition:
+        border-radius var(--rl-dur-mid) var(--rl-ease-emphasized),
+        background-color var(--rl-dur-fast) var(--rl-ease-standard),
+        color var(--rl-dur-fast) var(--rl-ease-standard),
+        transform var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
-.edit-board__tool--bold {
-    font-weight: 700;
+.md-toolbar__btn:hover {
+    color: var(--rl-ink);
+    background: color-mix(in srgb, var(--rl-ink) 8%, transparent);
 }
 
-.edit-board__tool--italic {
-    font-style: italic;
+.md-toolbar__btn:active {
+    background: color-mix(in srgb, var(--rl-ink) 13%, transparent);
+    transform: scale(0.94);
+    border-radius: 12px;
 }
 
-.edit-board__tool:hover,
-.edit-board__tool:focus-visible {
-    border-color: var(--rl-ink);
+.md-toolbar__btn[aria-pressed='true'] {
+    background: var(--rl-accent-soft);
+    color: var(--rl-accent);
+    border-radius: 12px;
 }
 
-.edit-board__tool:active {
-    transform: scale(0.96);
+.md-toolbar__btn[aria-pressed='true']:hover {
+    background: color-mix(in srgb, var(--rl-accent) 22%, var(--rl-surface));
+}
+
+.md-toolbar__btn:focus-visible {
+    outline: 2px solid var(--rl-accent);
+    outline-offset: 2px;
 }
 
 .edit-board__input,
@@ -230,9 +267,9 @@
 }
 
 @media (pointer: coarse) {
-    .edit-board__tool {
-        min-height: var(--rl-tap-min);
-        padding: 6px 14px;
+    .md-toolbar__btn {
+        width: var(--rl-tap-min);
+        height: var(--rl-tap-min);
     }
 }
 

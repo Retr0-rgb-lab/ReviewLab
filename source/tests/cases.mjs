@@ -38,6 +38,13 @@ import {
 import { readApiError } from '../client/src/api.js'
 import { newZenCard, rowKind } from '../client/src/views/ZenView.jsx'
 import { renderCardBody } from '../client/src/views/cardBody.jsx'
+import {
+    clearFormatting,
+    detectActiveMarks,
+    toggleBulletList,
+    toggleNumberedList,
+    toggleWrap,
+} from '../client/src/views/editFormatting.js'
 import { completionRate, markedCount, rateSummary, unmasteredCards } from '../client/src/views/StatsView.jsx'
 import { rowName, rowPath } from '../client/src/components/SearchPalette.jsx'
 import { masteryShare } from '../client/src/components/MasteryDial.jsx'
@@ -513,6 +520,58 @@ check('E.1', 'the card body shows bold, italic and a bullet, and a stray star st
     assert.equal(find(stray, 'em').length, 0)
     assert.equal(find(stray, 'strong').length, 0)
     assert.equal(textOf(stray), 'a * star')
+})
+
+check('E.2', 'the card body renders underline, strikethrough, and numbered lists while keeping single underscores text', () => {
+    const textOf = (node) => {
+        if (node == null || typeof node === 'boolean') return ''
+        if (typeof node === 'string' || typeof node === 'number') return String(node)
+        if (Array.isArray(node)) return node.map(textOf).join('')
+        return textOf(node.props?.children)
+    }
+    const find = (node, type, found = []) => {
+        if (node == null || typeof node === 'boolean') return found
+        if (typeof node === 'string' || typeof node === 'number') return found
+        if (Array.isArray(node)) {
+            for (const child of node) find(child, type, found)
+            return found
+        }
+        if (node.type === type) found.push(node)
+        find(node.props?.children, type, found)
+        return found
+    }
+
+    const nodes = renderCardBody('__under__ and ~~old~~\n1. first\n2. second')
+    assert.equal(textOf(find(nodes, 'u')[0]), 'under')
+    assert.equal(textOf(find(nodes, 's')[0]), 'old')
+    assert.equal(find(nodes, 'ol').length, 1)
+    assert.deepEqual(find(nodes, 'li').map(textOf), ['first', 'second'])
+
+    const snake = renderCardBody('snake_case __unclosed ~~tilde')
+    assert.equal(find(snake, 'u').length, 0)
+    assert.equal(find(snake, 's').length, 0)
+    assert.equal(textOf(snake), 'snake_case __unclosed ~~tilde')
+})
+
+check('E.3', 'editFormatting toggles inline marks, bullet/numbered lists, clearFormatting, and active detection', () => {
+    const wrapped = toggleWrap('hello', 0, 5, '__', '__')
+    assert.deepEqual(wrapped, { value: '__hello__', start: 2, end: 7 })
+    const unwrapped = toggleWrap(wrapped.value, wrapped.start, wrapped.end, '__', '__')
+    assert.deepEqual(unwrapped, { value: 'hello', start: 0, end: 5 })
+
+    const bullet = toggleBulletList('alpha\nbeta', 0, 10)
+    assert.equal(bullet.value, '- alpha\n- beta')
+    const numbered = toggleNumberedList(bullet.value, 0, bullet.value.length)
+    assert.equal(numbered.value, '1. alpha\n2. beta')
+    const unnumbered = toggleNumberedList(numbered.value, 0, numbered.value.length)
+    assert.equal(unnumbered.value, 'alpha\nbeta')
+
+    const active = detectActiveMarks('__hi__', 4, 4)
+    assert.equal(active.underline, true)
+    assert.equal(active.bold, false)
+
+    const cleared = clearFormatting('- **bold** __under__', 0, 20)
+    assert.equal(cleared.value, 'bold under')
 })
 
 // ---------------------------------------------------- the level and the tree

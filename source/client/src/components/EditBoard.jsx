@@ -1,63 +1,27 @@
-// EditBoard: the white panel that edits the title and the body of one card.
-//
-// The board is controlled. It does not decide whether a change can be saved,
-// and it does not ask about unsaved work. The parent owns both.
-//
-// The body is plain text. Bold and italic wrap the selection, and a bullet
-// is a line that starts with "- ". The title has no marks.
+// EditBoard: the warm-paper panel that edits the title and the body of one card.
+// Features a Google Material Design 3 (M3 Expressive) pill formatting toolbar
+// with underline, bold, italic, strikethrough, bullet/numbered lists, and clear formatting.
 
-import { useId, useLayoutEffect, useRef } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import {
+    LeftToRightListBulletIcon,
+    LeftToRightListNumberIcon,
+    RemoveFormattingIcon,
+    TextBoldIcon,
+    TextItalicIcon,
+    TextStrikethroughIcon,
+    TextUnderlineIcon,
+} from '@hugeicons/core-free-icons'
+import {
+    clearFormatting,
+    detectActiveMarks,
+    toggleBulletList,
+    toggleNumberedList,
+    toggleWrap,
+} from '../views/editFormatting.js'
 import WarmTooltip, { WarmTooltipGroup } from './react-bits/WarmTooltip.jsx'
 import './EditBoard.css'
-
-// The caret stays between the marks when the selection is empty.
-function applyWrap(value, start, end, open, close) {
-    const length = value.length
-    const lo = clamp(Math.min(start, end), 0, length)
-    const hi = clamp(Math.max(start, end), 0, length)
-    const selected = value.slice(lo, hi)
-    return {
-        value: value.slice(0, lo) + open + selected + close + value.slice(hi),
-        start: lo + open.length,
-        end: lo + open.length + selected.length,
-    }
-}
-
-// Every line the selection touches gains "- " once. A line that already
-// starts with it is left alone, and the caret stays on the same characters.
-function applyList(value, start, end) {
-    const length = value.length
-    const lo = clamp(Math.min(start, end), 0, length)
-    const hi = clamp(Math.max(start, end), 0, length)
-    const lineStart = lo === 0 ? 0 : value.lastIndexOf('\n', lo - 1) + 1
-    const anchor = hi > lo ? hi - 1 : lo
-    const breakAt = value.indexOf('\n', anchor)
-    const lineEnd = breakAt === -1 ? length : breakAt
-    const lines = value.slice(lineStart, lineEnd).split('\n')
-
-    let pos = lineStart
-    let shiftLo = 0
-    let shiftHi = 0
-    const nextLines = lines.map((line) => {
-        const begins = pos
-        pos += line.length + 1
-        if (line.startsWith('- ')) return line
-        if (begins <= lo) shiftLo += 2
-        if (begins <= hi) shiftHi += 2
-        return `- ${line}`
-    })
-
-    return {
-        value: value.slice(0, lineStart) + nextLines.join('\n') + value.slice(lineEnd),
-        start: lo + shiftLo,
-        end: hi + shiftHi,
-    }
-}
-
-function clamp(value, min, max) {
-    if (!Number.isFinite(value)) return max
-    return Math.min(max, Math.max(min, value))
-}
 
 export default function EditBoard({
     title = '',
@@ -77,10 +41,17 @@ export default function EditBoard({
     const titleId = useId()
     const bodyId = useId()
     const bodyRef = useRef(null)
+    const toolbarRef = useRef(null)
     const selectionRef = useRef(null)
     const pendingCaret = useRef(null)
     const text = typeof body === 'string' ? body : ''
     const titleText = typeof title === 'string' ? title : ''
+    const [selection, setSelection] = useState({ start: text.length, end: text.length })
+
+    const activeMarks = useMemo(
+        () => detectActiveMarks(text, selection.start, selection.end),
+        [text, selection.start, selection.end],
+    )
 
     // The body is controlled, so the caret is put back after the parent
     // sends the string the toolbar just wrote. A later, different string
@@ -96,7 +67,9 @@ export default function EditBoard({
     const rememberSelection = () => {
         const field = bodyRef.current
         if (!field || typeof field.selectionStart !== 'number') return
-        selectionRef.current = { start: field.selectionStart, end: field.selectionEnd }
+        const range = { start: field.selectionStart, end: field.selectionEnd }
+        selectionRef.current = range
+        setSelection((prev) => (prev.start === range.start && prev.end === range.end ? prev : range))
     }
 
     const readRange = () => {
@@ -110,7 +83,9 @@ export default function EditBoard({
 
     const placeCaret = (start, end) => {
         const field = bodyRef.current
-        selectionRef.current = { start, end }
+        const range = { start, end }
+        selectionRef.current = range
+        setSelection(range)
         if (!field) return
         field.focus({ preventScroll: true })
         const max = field.value.length
@@ -118,7 +93,9 @@ export default function EditBoard({
     }
 
     const commitBody = (next, start, end) => {
-        selectionRef.current = { start, end }
+        const range = { start, end }
+        selectionRef.current = range
+        setSelection(range)
         if (next === text) {
             placeCaret(start, end)
             return
@@ -127,29 +104,45 @@ export default function EditBoard({
         onBodyChange?.(next)
     }
 
-    const onBold = () => {
+    const applyAction = (fn) => {
         const range = readRange()
-        const next = applyWrap(text, range.start, range.end, '**', '**')
+        const next = fn(text, range.start, range.end)
         commitBody(next.value, next.start, next.end)
     }
 
-    const onItalic = () => {
-        const range = readRange()
-        const next = applyWrap(text, range.start, range.end, '*', '*')
-        commitBody(next.value, next.start, next.end)
-    }
-
-    const onList = () => {
-        const range = readRange()
-        const next = applyList(text, range.start, range.end)
-        commitBody(next.value, next.start, next.end)
-    }
+    const onBold = () => applyAction((v, s, e) => toggleWrap(v, s, e, '**', '**'))
+    const onItalic = () => applyAction((v, s, e) => toggleWrap(v, s, e, '*', '*'))
+    const onUnderline = () => applyAction((v, s, e) => toggleWrap(v, s, e, '__', '__'))
+    const onStrike = () => applyAction((v, s, e) => toggleWrap(v, s, e, '~~', '~~'))
+    const onList = () => applyAction(toggleBulletList)
+    const onNumberedList = () => applyAction(toggleNumberedList)
+    const onClearFormatting = () => applyAction(clearFormatting)
 
     // The toolbar must not take the caret. The range is stored first, while
     // the body still has it. A mouse press is cancelled so the highlight stays.
     const keepCaret = (event) => {
         rememberSelection()
         if (event.pointerType === 'mouse') event.preventDefault()
+    }
+
+    const onToolbarKeyDown = (event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+            return
+        }
+        const buttons = toolbarRef.current
+            ? Array.from(toolbarRef.current.querySelectorAll('.md-toolbar__btn'))
+            : []
+        if (!buttons.length) {
+            return
+        }
+        const current = buttons.indexOf(document.activeElement)
+        if (current < 0) {
+            return
+        }
+        event.preventDefault()
+        const step = event.key === 'ArrowRight' ? 1 : -1
+        const next = (current + step + buttons.length) % buttons.length
+        buttons[next].focus()
     }
 
     return (
@@ -184,37 +177,108 @@ export default function EditBoard({
             <div className="edit-board__field edit-board__field--body">
                 <label className="edit-board__label" htmlFor={bodyId}>Body</label>
                 <WarmTooltipGroup>
-                    <div className="edit-board__tools" role="toolbar" aria-label="Body style">
-                        <WarmTooltip content="Bold (Ctrl+B)" side="top">
-                            <button
-                                type="button"
-                                className="edit-board__tool edit-board__tool--bold"
-                                onPointerDown={keepCaret}
-                                onClick={onBold}
-                            >
-                                Bold
-                            </button>
-                        </WarmTooltip>
-                        <WarmTooltip content="Italic (Ctrl+I)" side="top">
-                            <button
-                                type="button"
-                                className="edit-board__tool edit-board__tool--italic"
-                                onPointerDown={keepCaret}
-                                onClick={onItalic}
-                            >
-                                Italic
-                            </button>
-                        </WarmTooltip>
-                        <WarmTooltip content="Bullet list (Ctrl+Shift+L)" side="top">
-                            <button
-                                type="button"
-                                className="edit-board__tool"
-                                onPointerDown={keepCaret}
-                                onClick={onList}
-                            >
-                                List
-                            </button>
-                        </WarmTooltip>
+                    <div
+                        ref={toolbarRef}
+                        className="md-toolbar"
+                        role="toolbar"
+                        aria-label="Text formatting"
+                        onKeyDown={onToolbarKeyDown}
+                    >
+                        <div className="md-toolbar__group" role="group" aria-label="Text style">
+                            <WarmTooltip content="Bold (Ctrl+B)" side="top">
+                                <button
+                                    type="button"
+                                    className="md-toolbar__btn"
+                                    aria-label="Bold"
+                                    aria-pressed={activeMarks.bold}
+                                    onPointerDown={keepCaret}
+                                    onClick={onBold}
+                                >
+                                    <HugeiconsIcon icon={TextBoldIcon} size={18} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                                </button>
+                            </WarmTooltip>
+                            <WarmTooltip content="Italic (Ctrl+I)" side="top">
+                                <button
+                                    type="button"
+                                    className="md-toolbar__btn"
+                                    aria-label="Italic"
+                                    aria-pressed={activeMarks.italic}
+                                    onPointerDown={keepCaret}
+                                    onClick={onItalic}
+                                >
+                                    <HugeiconsIcon icon={TextItalicIcon} size={18} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                                </button>
+                            </WarmTooltip>
+                            <WarmTooltip content="Underline (Ctrl+U)" side="top">
+                                <button
+                                    type="button"
+                                    className="md-toolbar__btn"
+                                    aria-label="Underline"
+                                    aria-pressed={activeMarks.underline}
+                                    onPointerDown={keepCaret}
+                                    onClick={onUnderline}
+                                >
+                                    <HugeiconsIcon icon={TextUnderlineIcon} size={18} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                                </button>
+                            </WarmTooltip>
+                            <WarmTooltip content="Strikethrough (Ctrl+Shift+X)" side="top">
+                                <button
+                                    type="button"
+                                    className="md-toolbar__btn"
+                                    aria-label="Strikethrough"
+                                    aria-pressed={activeMarks.strike}
+                                    onPointerDown={keepCaret}
+                                    onClick={onStrike}
+                                >
+                                    <HugeiconsIcon icon={TextStrikethroughIcon} size={18} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                                </button>
+                            </WarmTooltip>
+                        </div>
+
+                        <span className="md-toolbar__divider" role="separator" aria-orientation="vertical" />
+
+                        <div className="md-toolbar__group" role="group" aria-label="Lists">
+                            <WarmTooltip content="Bullet list (Ctrl+Shift+L)" side="top">
+                                <button
+                                    type="button"
+                                    className="md-toolbar__btn"
+                                    aria-label="Bullet list"
+                                    aria-pressed={activeMarks.bullet}
+                                    onPointerDown={keepCaret}
+                                    onClick={onList}
+                                >
+                                    <HugeiconsIcon icon={LeftToRightListBulletIcon} size={18} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                                </button>
+                            </WarmTooltip>
+                            <WarmTooltip content="Numbered list (Ctrl+Shift+O)" side="top">
+                                <button
+                                    type="button"
+                                    className="md-toolbar__btn"
+                                    aria-label="Numbered list"
+                                    aria-pressed={activeMarks.numbered}
+                                    onPointerDown={keepCaret}
+                                    onClick={onNumberedList}
+                                >
+                                    <HugeiconsIcon icon={LeftToRightListNumberIcon} size={18} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                                </button>
+                            </WarmTooltip>
+                        </div>
+
+                        <span className="md-toolbar__divider" role="separator" aria-orientation="vertical" />
+
+                        <div className="md-toolbar__group" role="group" aria-label="Formatting actions">
+                            <WarmTooltip content="Clear formatting (Ctrl+\)" side="top">
+                                <button
+                                    type="button"
+                                    className="md-toolbar__btn"
+                                    aria-label="Clear formatting"
+                                    onPointerDown={keepCaret}
+                                    onClick={onClearFormatting}
+                                >
+                                    <HugeiconsIcon icon={RemoveFormattingIcon} size={18} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                                </button>
+                            </WarmTooltip>
+                        </div>
                     </div>
                 </WarmTooltipGroup>
                 <textarea
@@ -225,7 +289,9 @@ export default function EditBoard({
                     onChange={(event) => {
                         const field = event.target
                         if (typeof field.selectionStart === 'number') {
-                            selectionRef.current = { start: field.selectionStart, end: field.selectionEnd }
+                            const range = { start: field.selectionStart, end: field.selectionEnd }
+                            selectionRef.current = range
+                            setSelection(range)
                         }
                         onBodyChange?.(field.value)
                     }}
@@ -240,9 +306,21 @@ export default function EditBoard({
                         } else if (key === 'i' && !event.shiftKey) {
                             event.preventDefault()
                             onItalic()
+                        } else if (key === 'u' && !event.shiftKey) {
+                            event.preventDefault()
+                            onUnderline()
+                        } else if (key === 'x' && event.shiftKey) {
+                            event.preventDefault()
+                            onStrike()
                         } else if (key === 'l' && event.shiftKey) {
                             event.preventDefault()
                             onList()
+                        } else if (key === 'o' && event.shiftKey) {
+                            event.preventDefault()
+                            onNumberedList()
+                        } else if (event.key === '\\' && !event.shiftKey) {
+                            event.preventDefault()
+                            onClearFormatting()
                         }
                     }}
                     onFocus={() => onFocusBody?.()}

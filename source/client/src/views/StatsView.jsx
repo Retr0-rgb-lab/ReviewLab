@@ -61,8 +61,11 @@ export function unmasteredCards(cards) {
 export function answerPreview(body) {
     const text = String(body ?? '')
         .replace(/\*\*/g, '')
+        .replace(/__/g, '')
+        .replace(/~~/g, '')
         .replace(/\*/g, '')
         .replace(/^- /gm, '')
+        .replace(/^\d+\.\s+/gm, '')
         .replace(/\s+/g, ' ')
         .trim()
     return text || 'No answer yet.'
