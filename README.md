@@ -96,13 +96,13 @@ not written into this document.
 
 ## Deployment URL
 
-The application is built for Vercel. The Vercel project points at the repository
-root; `vercel.json` holds the build command, the output directory and the
-single-page fallback. Add `VITE_SUPABASE_URL` and
-`VITE_SUPABASE_PUBLISHABLE_KEY` in the project settings; they are not committed.
+The application is built for Vercel. The Vercel project `review-lab` sets its
+root directory to `source`, and `source/vercel.json` holds the build command,
+the output directory (`client/dist`) and the single-page rewrite fallback. Add
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the project
+settings; they are not committed.
 
-The deployed address is `https://<project>.vercel.app`; replace `<project>` with
-the name of the Vercel project that serves the submitted build.
+The deployed address is `https://review-lab-nine.vercel.app`.
 
 Supabase pauses a free project after seven days of inactivity, so wake the
 project before a demonstration.

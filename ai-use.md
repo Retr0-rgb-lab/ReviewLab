@@ -314,6 +314,7 @@ Material Design 3 pill formatting toolbar and underline/strikethrough/ordered-li
 | Antigravity (Gemini) | `source/client/src/components/EditBoard.jsx`, `EditBoard.css` | Material Design 3 pill toolbar (`.md-toolbar`) with Hugeicons, active tonal shape morphing, keyboard shortcuts (`Ctrl+U`, `Ctrl+Shift+X`, `Ctrl+Shift+O`, `Ctrl+\`), and roving arrow navigation. |
 | Antigravity (Gemini) | `source/client/src/views/cardBody.jsx`, `StatsView.jsx`, `ArcGallery.css` | Added `__underline__`, `~~strikethrough~~`, and numbered `<ol>` rendering, preview stripping, and typography styles. |
 | Antigravity (Gemini) | `source/tests/cases.mjs`, `ai-use.md` | Added checks `E.2` and `E.3` (71 checks total) and updated verification record. |
+| Antigravity (Gemini) | `source/vercel.json`, `.gitignore`, `README.md` | Added Vercel SPA build/rewrite config for `Root Directory: source`, ignored `.vercel`, and recorded live deployment URL `https://review-lab-nine.vercel.app`. |
 
 ## How the code was verified
 

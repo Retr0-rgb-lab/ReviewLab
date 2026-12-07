@@ -1,5 +1,7 @@
 node_modules
 dist
+.vercel
+supabase/.temp
 AGENTS.md
 .env
 .env.local
@@ -8,3 +10,4 @@ AGENTS.md
 # docs/specs/ is published to GitHub; docs/requirements/ never is.
 docs/*
 !docs/specs/
+.env*
