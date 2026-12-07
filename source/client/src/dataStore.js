@@ -442,13 +442,18 @@ export async function clearMarks(folderId) {
     if (!folderId) {
         return { error: problem(400, 'NO_LEVEL', 'There is no level to clear.') }
     }
-    const result = await clearLevelMarks(folderId)
-    if (result && result.error) {
-        reportProblem(result.error)
-        return result
-    }
     const entry = levels.get(folderId)
     if (entry) {
+        const ids = new Set(Object.keys(entry.pending))
+        for (const card of entry.server?.cards || []) {
+            if (card?.id) {
+                ids.add(card.id)
+            }
+        }
+        for (const cardId of ids) {
+            const key = `${cardId}:mastery`
+            fieldSeq.set(key, (fieldSeq.get(key) || 0) + 1)
+        }
         const pending = {}
         for (const [cardId, fields] of Object.entries(entry.pending)) {
             const rest = { ...fields }
@@ -458,6 +463,11 @@ export async function clearMarks(folderId) {
             }
         }
         entry.pending = pending
+    }
+    const result = await clearLevelMarks(folderId)
+    if (result && result.error) {
+        reportProblem(result.error)
+        return result
     }
     treeState.dirty = true
     clearProblem()

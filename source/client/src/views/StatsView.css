@@ -107,6 +107,8 @@
     cursor: pointer;
     transition:
         background-color var(--rl-dur-fast) var(--rl-ease-standard),
+        color var(--rl-dur-fast) var(--rl-ease-standard),
+        opacity var(--rl-dur-fast) var(--rl-ease-standard),
         transform var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
@@ -126,12 +128,17 @@
 
 .stats-view__action--primary:hover {
     background: var(--rl-primary);
+    opacity: 0.9;
 }
 
 .stats-view__action--quiet {
     border-color: transparent;
     background: transparent;
     color: var(--rl-ink-muted);
+}
+
+.stats-view__action--quiet:hover {
+    color: var(--rl-ink);
 }
 
 .stats-view__column {

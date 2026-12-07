@@ -147,6 +147,7 @@
     cursor: pointer;
     transition:
         background-color var(--rl-dur-fast) var(--rl-ease-standard),
+        opacity var(--rl-dur-fast) var(--rl-ease-standard),
         transform var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
@@ -166,6 +167,7 @@
 
 .zen-view__summary-button--primary:hover {
     background: var(--rl-primary);
+    opacity: 0.9;
 }
 
 @media (max-width: 480px) {

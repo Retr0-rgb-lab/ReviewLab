@@ -126,6 +126,11 @@ export default function StatsView({
     const [clearing, setClearing] = useState(false)
     const [clearProblem, setClearProblem] = useState('')
 
+    useEffect(() => {
+        setClearOpen(false)
+        setClearProblem('')
+    }, [folderId])
+
     const chain = tree.status === 'ready' ? ancestorChain(tree.folders, folder) : []
     const folderCount = useMemo(() => {
         if (!folder?.id || !Array.isArray(tree.folders)) {
@@ -336,7 +341,7 @@ export default function StatsView({
                 </h2>
                 <p className="confirm-dialog__text">{clearMarksText(marked)}</p>
                 {clearProblem ? (
-                    <p className="confirm-dialog__text" role="alert">{clearProblem}</p>
+                    <p className="confirm-dialog__error" role="alert">{clearProblem}</p>
                 ) : null}
                 <div className="confirm-dialog__actions">
                     <button

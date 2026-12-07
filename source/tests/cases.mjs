@@ -38,7 +38,7 @@ import {
 } from '../client/src/views/fileActions.js'
 
 import { readApiError } from '../client/src/api.js'
-import { newZenCard, rowKind } from '../client/src/views/ZenView.jsx'
+import { newZenCard, resolveInitialIndex, rowKind } from '../client/src/views/ZenView.jsx'
 import { renderCardBody } from '../client/src/views/cardBody.jsx'
 import {
     clearFormatting,
@@ -873,4 +873,17 @@ check('V.7', 'the endpoint that clears the marks is defined, granted and documen
     assert.match(api, /create or replace function api_clear_level_marks\(p_folder uuid\)/)
     assert.match(policies, /grant execute on function api_clear_level_marks\(uuid\) to anon;/)
     assert.match(doc, /api_clear_level_marks/)
+})
+
+check('P.4', 'zen mode picks the route item, then handed item, then oldest card without flashing', () => {
+    const cards = [
+        { id: 'c-late', created_at: '2026-11-03T00:00:00Z' },
+        { id: 'c-early', created_at: '2026-11-01T00:00:00Z' },
+        { id: 'c-mid', created_at: '2026-11-02T00:00:00Z' },
+    ]
+    assert.equal(resolveInitialIndex(cards, 'c-late', 'c-mid'), 0)
+    assert.equal(resolveInitialIndex(cards, 'missing', 'c-mid'), 2)
+    assert.equal(resolveInitialIndex(cards, null, 'c-mid'), 2)
+    assert.equal(resolveInitialIndex(cards, null, null), 1)
+    assert.equal(resolveInitialIndex([], 'c-late', 'c-mid'), 0)
 })

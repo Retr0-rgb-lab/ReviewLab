@@ -215,6 +215,12 @@
     color: var(--rl-ink-muted);
 }
 
+.confirm-dialog__error {
+    margin: 0 0 14px;
+    color: var(--rl-danger);
+    font-size: 0.9rem;
+}
+
 .confirm-dialog__actions {
     display: flex;
     justify-content: flex-end;

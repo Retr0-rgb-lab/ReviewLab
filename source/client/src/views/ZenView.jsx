@@ -39,6 +39,29 @@ function zenSizeFor(viewport) {
     return rowSizeFor(viewport)
 }
 
+// Picks the starting card index for a zen-mode visit without a state flash:
+// explicit route item first, then handed-over card, then the oldest card.
+export function resolveInitialIndex(cards, itemId = null, handedId = null) {
+    if (!Array.isArray(cards) || !cards.length) {
+        return 0
+    }
+    if (itemId) {
+        const fromRoute = cards.findIndex((card) => card.id === itemId)
+        if (fromRoute >= 0) {
+            return fromRoute
+        }
+    }
+    if (handedId) {
+        const fromHand = cards.findIndex((card) => card.id === handedId)
+        if (fromHand >= 0) {
+            return fromHand
+        }
+    }
+    const oldest = orderLevel(cards)[0]
+    const oldestIndex = oldest ? cards.findIndex((card) => card.id === oldest.id) : -1
+    return oldestIndex >= 0 ? oldestIndex : 0
+}
+
 // The view model of a card that was just created: fixed title, empty body, no mark.
 export function newZenCard(card) {
     return {
@@ -88,7 +111,7 @@ export default function ZenView({
     const cards = stored.cards
     const status = stored.stale || cards.length ? 'ready' : (stored.status === 'idle' ? 'loading' : stored.status)
     const message = errorText(stored.error, '')
-    const [activeIndex, setActiveIndex] = useState(0)
+    const [visit, setVisit] = useState(() => ({ key: location.key, index: null }))
     const [announcement, setAnnouncement] = useState('')
     // A pass is the trip through every card of the level once. It is kept in
     // the browser only: the ids that were seen, and whether the pass closed.
@@ -97,51 +120,20 @@ export default function ZenView({
     const zenRef = useRef(null)
 
     // The file view hands over its current card without putting the id in the
-    // address. The id is read once for this history entry. A refresh has no
-    // state, so the earliest card stays the refresh behavior. After the student
-    // moves to another card, a later reload must not jump back to the handed one.
-    const handedCardId = useRef(null)
-    const keepIndex = useRef(false)
-    const entryKey = useRef(null)
-    if (entryKey.current !== location.key) {
-        entryKey.current = location.key
-        keepIndex.current = false
-        const cardId = location.state && location.state.cardId
-        handedCardId.current = !itemId && cardId ? cardId : null
-    }
-
-    // A route card wins (search and stats). Otherwise the card handed over with
-    // this visit is used, and a visit with no card falls back to the earliest one.
-    useEffect(() => {
-        if (!cards.length) {
-            setActiveIndex(0)
-            return
-        }
-        const fromRoute = itemId ? cards.findIndex((card) => card.id === itemId) : -1
-        if (fromRoute >= 0) {
-            setActiveIndex(fromRoute)
-            return
-        }
-        if (keepIndex.current) {
-            setActiveIndex((index) => (index >= 0 && index < cards.length ? index : 0))
-            return
-        }
-        const handed = handedCardId.current
-        const fromHand = handed ? cards.findIndex((card) => card.id === handed) : -1
-        const oldest = orderLevel(cards)[0]
-        const oldestIndex = oldest ? cards.findIndex((card) => card.id === oldest.id) : 0
-        setActiveIndex(fromHand >= 0 ? fromHand : (oldestIndex >= 0 ? oldestIndex : 0))
-    }, [cards, itemId])
+    // address. A refresh has no location state, so it falls back to the
+    // oldest card. Once the student moves, visit keeps their chosen index for
+    // this history entry instead of snapping back to itemId on re-render.
+    const handedId = !itemId && location.state && location.state.cardId ? location.state.cardId : null
+    const movedIndex = visit.key === location.key ? visit.index : null
+    const rawIndex = movedIndex !== null ? movedIndex : resolveInitialIndex(cards, itemId, handedId)
 
     // The card that is in the focus. The index is kept inside the level, so a
     // level that became shorter does not point outside of it.
-    const safeIndex = cards.length ? Math.min(activeIndex, cards.length - 1) : 0
+    const safeIndex = cards.length ? Math.min(Math.max(0, rawIndex), cards.length - 1) : 0
 
-    // Moving inside zen drops the handed card, so a later reload keeps this card.
+    // Moving inside zen keeps the chosen card for this visit.
     const onActiveIndexChange = useCallback((index) => {
-        keepIndex.current = true
-        handedCardId.current = null
-        setActiveIndex(index)
+        setVisit({ key: location.key, index })
         // The pass closes when the move lands on a card that was already seen
         // and every card of the level has been seen. Moving back and forth
         // over the same cards does not close it.
@@ -155,7 +147,7 @@ export default function ZenView({
         if (closed) {
             setPassDone(true)
         }
-    }, [cards])
+    }, [cards, location.key])
 
     // Leaving the zen mode returns to the file view of the level, at the card
     // that is in the focus.
@@ -182,7 +174,7 @@ export default function ZenView({
         if (active?.id) {
             seenRef.current.add(active.id)
         }
-    }, [active?.id])
+    }, [active?.id, folderId])
 
     // The pass goes on from the card that is on screen. The seen cards start
     // again, so the next pass has to go through the level once more.
@@ -200,9 +192,7 @@ export default function ZenView({
         seenRef.current = new Set([firstUnmastered.id])
         setPassDone(false)
         if (index >= 0) {
-            keepIndex.current = true
-            handedCardId.current = null
-            setActiveIndex(index)
+            setVisit({ key: location.key, index })
         }
     }
 

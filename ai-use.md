@@ -345,6 +345,9 @@ count the cards as they are now.
 | MiniMax Code | `docs/specs/2026-11-30-reviewlab-stats-view-spec.md` | The revision of 7 December 2026: the action area, the unmarked line, the caption, the screen reader sentence, the confirmation, and the two "not done" items that were amended. |
 | MiniMax Code | `docs/specs/2026-11-30-reviewlab-zen-mode-spec.md` | The revision of 7 December 2026: the end of a pass, the exception to D2, the position indicator that is now allowed, and what is still not done. |
 | MiniMax Code | `ai-use.md` | This record. |
+| Antigravity (Gemini) | `source/client/src/views/ZenView.jsx`, `ZenView.css` | Code review fix on `feature/review-pass`: exported `resolveInitialIndex`, replaced effect-based index initialization with visit-derived index to eliminate 1-frame `seenRef` false positives and `itemId` snap-back after navigating from stats, and added primary hover feedback. |
+| Antigravity (Gemini) | `source/client/src/dataStore.js`, `source/client/src/views/StatsView.jsx`, `StatsView.css`, `views.css` | Bumped `fieldSeq` inside `clearMarks` to guard against stale in-flight mastery writes, closed/reset the clear confirmation on folder switch, added `.confirm-dialog__error` danger styling, and refined action button hover states. |
+| Antigravity (Gemini) | `source/tests/cases.mjs`, `ai-use.md` | Added check `P.4` for `resolveInitialIndex` (80 checks total) and updated the verification record. |
 
 ## How the code was verified
 
@@ -373,11 +376,11 @@ checked. These are the checks that were run.
   direction rules, collapsible file-tree rows, card formatting helpers, the
   route helpers and the CSS class names.
 - The functions of the client on `feature/review-pass`: `cd source && npm test` runs
-  79 checks. 79 passed, 0 failed on 7 December 2026. The seven new ones cover the
+  80 checks. 80 passed, 0 failed on 7 December 2026. The eight new ones cover the
   count of the unmarked cards, the closing of a pass, the sentence of a pass, the
-  first card of a state, the call that clears the marks, the sentence of that
-  confirmation, and the presence of the new endpoint in `api.sql`, in
-  `policies.sql` and in `API.md`.
+  first card of a state, the initial zen card index (`P.4`), the call that clears the
+  marks, the sentence of that confirmation, and the presence of the new endpoint in
+  `api.sql`, in `policies.sql` and in `API.md`.
 - The new SQL of `feature/review-pass` was **not** applied to the live database.
   Until `api_clear_level_marks` is applied there, the browser answers a clear
   with the message that asks for `api.sql` to be run.
