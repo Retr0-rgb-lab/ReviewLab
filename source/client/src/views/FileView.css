@@ -9,7 +9,7 @@
     box-sizing: border-box;
     min-height: calc(100dvh - 48px);
     height: auto;
-    padding-bottom: 92px;
+    padding-bottom: 108px;
     color: var(--rl-ink);
 }
 
@@ -47,23 +47,37 @@
     pointer-events: none;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 901px) {
+    .file-view:not(.file-view--editing) .file-view__center {
+        min-height: 540px;
+    }
+
     .file-view:not(.file-view--editing) .file-view__stage.arc-gallery--row .arc-gallery__card {
-        margin-left: calc(var(--row-w) / -2 + 120px);
+        margin-left: calc(var(--row-w) / -2 + 80px);
     }
 
     .file-view:not(.file-view--editing) .file-view__marks .mastery-marks {
-        margin-left: calc(var(--mark-w) / -2 + 120px);
+        margin-left: calc(var(--mark-w) / -2 + 80px);
+    }
+}
+
+@media (min-width: 1100px) {
+    .file-view:not(.file-view--editing) .file-view__stage.arc-gallery--row .arc-gallery__card {
+        margin-left: calc(var(--row-w) / -2 + 84px);
+    }
+
+    .file-view:not(.file-view--editing) .file-view__marks .mastery-marks {
+        margin-left: calc(var(--mark-w) / -2 + 84px);
     }
 }
 
 @media (min-width: 1280px) {
     .file-view:not(.file-view--editing) .file-view__stage.arc-gallery--row .arc-gallery__card {
-        margin-left: calc(var(--row-w) / -2 + 100px);
+        margin-left: calc(var(--row-w) / -2 + 88px);
     }
 
     .file-view:not(.file-view--editing) .file-view__marks .mastery-marks {
-        margin-left: calc(var(--mark-w) / -2 + 100px);
+        margin-left: calc(var(--mark-w) / -2 + 88px);
     }
 }
 
@@ -420,13 +434,13 @@
     .file-view__center {
         grid-column: 1;
         grid-row: 2;
-        height: 420px;
-        min-height: 420px;
+        height: 480px;
+        min-height: 480px;
     }
 
     .file-view__center > .arc-gallery {
         height: 100%;
-        min-height: 420px;
+        min-height: 480px;
     }
 
     .file-view__right {
@@ -496,8 +510,14 @@
 
     .file-view__center,
     .file-view__center > .arc-gallery {
-        min-height: 380px;
-        height: 380px;
+        min-height: 430px;
+        height: 430px;
+    }
+
+    .file-view__stage,
+    .file-view__marks {
+        right: 66px;
+        bottom: 88px;
     }
 
     .file-view__right .favorites-rail {

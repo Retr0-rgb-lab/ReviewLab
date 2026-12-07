@@ -23,6 +23,20 @@ import { folderPath } from './routes.js'
 import { errorText, orderLevel } from './treeHelpers.js'
 import './ZenView.css'
 
+function zenNarrowSize(viewport) {
+    return {
+        w: Math.max(300, Math.min(360, viewport - 32)),
+        h: 440,
+    }
+}
+
+function zenSizeFor(viewport) {
+    if (viewport < 720) {
+        return zenNarrowSize(viewport)
+    }
+    return rowSizeFor(viewport)
+}
+
 // The view model of a card that was just created: fixed title, empty body, no mark.
 export function newZenCard(card) {
     return {
@@ -177,12 +191,14 @@ export default function ZenView({
         return () => window.removeEventListener('keydown', onMasteryKey)
     }, [active, cards, folderId])
 
-    const [deckSize, setDeckSize] = useState(() => rowSizeFor(typeof window === 'undefined' ? 1200 : window.innerWidth))
+    const [viewportWidth, setViewportWidth] = useState(() => (typeof window === 'undefined' ? 1200 : window.innerWidth))
     useEffect(() => {
-        const measure = () => setDeckSize(rowSizeFor(window.innerWidth))
+        const measure = () => setViewportWidth(window.innerWidth)
         window.addEventListener('resize', measure)
         return () => window.removeEventListener('resize', measure)
     }, [])
+    const deckSize = zenSizeFor(viewportWidth)
+    const zenNarrow = zenNarrowSize(viewportWidth)
 
     function toggleTheme() {
         onToggleTheme?.()
@@ -252,7 +268,7 @@ export default function ZenView({
                         activeIndex={safeIndex}
                         onActiveIndexChange={onActiveIndexChange}
                         onFlip={() => {}}
-                        narrow={{ w: 328, h: 420 }}
+                        narrow={zenNarrow}
                         theme={theme}
                     />
                 ) : null}

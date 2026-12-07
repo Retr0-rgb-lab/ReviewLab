@@ -315,6 +315,9 @@ Material Design 3 pill formatting toolbar and underline/strikethrough/ordered-li
 | Antigravity (Gemini) | `source/client/src/views/cardBody.jsx`, `StatsView.jsx`, `ArcGallery.css` | Added `__underline__`, `~~strikethrough~~`, and numbered `<ol>` rendering, preview stripping, and typography styles. |
 | Antigravity (Gemini) | `source/tests/cases.mjs`, `ai-use.md` | Added checks `E.2` and `E.3` (71 checks total) and updated verification record. |
 | Antigravity (Gemini) | `source/vercel.json`, `.gitignore`, `README.md` | Added Vercel SPA build/rewrite config for `Root Directory: source`, ignored `.vercel`, and recorded live deployment URL `https://review-lab-nine.vercel.app`. |
+| Antigravity (Gemini) | `source/client/src/components/ArcGallery.jsx`, `ArcGallery.css`, `views.css` | Enlarged card dimensions across viewports (with responsive `360px` clamping), removed dynamic font-size shrinking (`ScrollableCopy`), and added warm-paper card-matched scrollbars with scrollbar-track pointer exclusion. |
+| Antigravity (Gemini) | `source/client/src/components/MasteryMarks.jsx`, `MasteryMarks.css`, `source/client/src/views/FileView.css`, `ZenView.jsx` | Scaled and aligned the four bottom card action buttons, updated desktop/mobile stage offsets and center heights, and synchronized narrow `ZenView` mark dimensions (`zenSizeFor`). |
+| Antigravity (Gemini) | `source/tests/cases.mjs`, `ai-use.md` | Added check `C.6` for `rowSizeFor` viewport bounds (72 checks total) and updated the verification record. |
 
 ## How the code was verified
 
@@ -334,9 +337,9 @@ checked. These are the checks that were run.
   browser does. 21 passed, 0 failed. They cover the status codes, the error
   codes, the limits of the names and of the bodies, the count of a delete and
   the refusal of a direct write to the tables.
-- The functions of the client: `cd source && npm test` runs 71 checks of the
+- The functions of the client: `cd source && npm test` runs 72 checks of the
   pure functions, with the Supabase client replaced by a stub that records the
-  calls. 71 passed, 0 failed on 7 December 2026. They cover the rules of the
+  calls. 72 passed, 0 failed on 7 December 2026. They cover the rules of the
   search (including match highlighting and body snippets), the validation, the
   counters of the statistics, the sentence of the delete confirmation, the
   arguments that the client sends to the API, the order of a level, gesture

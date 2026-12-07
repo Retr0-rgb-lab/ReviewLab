@@ -48,7 +48,7 @@ import {
 import { completionRate, markedCount, rateSummary, unmasteredCards } from '../client/src/views/StatsView.jsx'
 import { rowName, rowPath } from '../client/src/components/SearchPalette.jsx'
 import { masteryShare } from '../client/src/components/MasteryDial.jsx'
-import { dragStepDirection, wrapIndex } from '../client/src/components/ArcGallery.jsx'
+import { dragStepDirection, rowSizeFor, wrapIndex } from '../client/src/components/ArcGallery.jsx'
 import { NAME_LIMIT, TITLE_LIMIT, BODY_LIMIT, codePoints, draftProblem, validateBody, validateName, validateTitle } from '../client/src/views/validation.js'
 import { ancestorChain, errorText, folderChain, mergeBodies, orderLevel, plural } from '../client/src/views/treeHelpers.js'
 import { applyOverrides, fallbackIndex, reconcileOverrides } from '../client/src/views/levelState.js'
@@ -790,4 +790,14 @@ check('C.5', 'every class written in the interface is defined in the style sheet
     }
     const missing = [...used].filter((name) => !defined.has(name)).sort()
     assert.deepEqual(missing, [], `Classes with no style: ${missing.join(', ')}`)
+})
+
+check('C.6', 'card dimensions stay safe at 360px and enlarge across breakpoints', () => {
+    const narrow = rowSizeFor(360)
+    const mid = rowSizeFor(720)
+    const desk = rowSizeFor(1100)
+    const wide = rowSizeFor(1280)
+    assert.ok(narrow.w <= 270 && narrow.h >= 240, `Expected narrow size safe for 360px, got ${JSON.stringify(narrow)}`)
+    assert.ok(narrow.w < mid.w && mid.w < desk.w && desk.w < wide.w)
+    assert.ok(narrow.h < mid.h && mid.h < desk.h && desk.h < wide.h)
 })

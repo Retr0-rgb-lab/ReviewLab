@@ -97,6 +97,7 @@
     background: var(--rl-surface);
     color: var(--rl-ink);
     text-align: center;
+    overflow: hidden;
     box-shadow: inset 0 1px 0 var(--rl-edge-light), var(--rl-shadow-card);
 }
 
@@ -109,7 +110,7 @@
 }
 
 .arc-gallery__face--back {
-    overflow-y: auto;
+    overflow: hidden;
     justify-content: flex-start;
     gap: 12px;
     background: var(--rl-surface-back);
@@ -160,13 +161,136 @@
     pointer-events: none;
 }
 
+/* Front copy sits inside a padded vertical safe zone clear of corner badges. */
+.arc-gallery__fit {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 20px 6px 26px;
+    box-sizing: border-box;
+}
+
 .arc-gallery__face--back .arc-gallery__fit {
-    padding: 4px 2px 6px;
+    padding: 4px 4px 6px;
     align-items: flex-start;
     justify-content: flex-start;
 }
 
-/* Status indicator: color + icon shape for color-vision accessibility. */
+.arc-gallery__fit-inner {
+    width: 100%;
+    min-width: 0;
+}
+
+.arc-gallery__fit--overflow {
+    align-items: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-right: 12px;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--rl-ink-muted) 36%, var(--rl-surface)) transparent;
+}
+
+.arc-gallery__face--back .arc-gallery__fit--overflow {
+    padding-right: 12px;
+    scrollbar-color: color-mix(in srgb, var(--rl-ink-muted) 36%, var(--rl-surface-back)) transparent;
+}
+
+.arc-gallery__fit--overflow::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.arc-gallery__fit--overflow::-webkit-scrollbar-track {
+    background: color-mix(in srgb, var(--rl-ink) 4%, transparent);
+    border-radius: 999px;
+    margin: 6px 0;
+}
+
+.arc-gallery__fit--overflow::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--rl-ink-muted) 36%, var(--rl-surface));
+    background-clip: padding-box;
+}
+
+.arc-gallery__fit--overflow::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--rl-ink-muted) 56%, var(--rl-surface));
+}
+
+.arc-gallery__face--back .arc-gallery__fit--overflow::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--rl-ink-muted) 36%, var(--rl-surface-back));
+    background-clip: padding-box;
+}
+
+.arc-gallery__face--back .arc-gallery__fit--overflow::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--rl-ink-muted) 56%, var(--rl-surface-back));
+}
+
+.app-root--dark .arc-gallery__fit--overflow {
+    scrollbar-color: color-mix(in srgb, var(--rl-ink-muted) 42%, var(--rl-surface)) transparent;
+}
+
+.app-root--dark .arc-gallery__fit--overflow::-webkit-scrollbar-track {
+    background: color-mix(in srgb, var(--rl-ink) 6%, transparent);
+}
+
+.app-root--dark .arc-gallery__fit--overflow::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--rl-ink-muted) 42%, var(--rl-surface));
+    background-clip: padding-box;
+}
+
+.app-root--dark .arc-gallery__fit--overflow::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--rl-ink-muted) 62%, var(--rl-surface));
+}
+
+.app-root--dark .arc-gallery__face--back .arc-gallery__fit--overflow {
+    scrollbar-color: color-mix(in srgb, var(--rl-ink-muted) 42%, var(--rl-surface-back)) transparent;
+}
+
+.app-root--dark .arc-gallery__face--back .arc-gallery__fit--overflow::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--rl-ink-muted) 42%, var(--rl-surface-back));
+    background-clip: padding-box;
+}
+
+.app-root--dark .arc-gallery__face--back .arc-gallery__fit--overflow::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--rl-ink-muted) 62%, var(--rl-surface-back));
+}
+
+.arc-gallery__title,
+.arc-gallery__body {
+    width: 100%;
+    margin: 0;
+    font-family: var(--rl-font-sans);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.arc-gallery__title {
+    font-family: var(--rl-font-serif);
+    font-size: clamp(1.6rem, 2.2vw, 2.2rem);
+    font-weight: 500;
+    font-optical-sizing: auto;
+    line-height: 1.26;
+    letter-spacing: -0.02em;
+    color: var(--rl-ink);
+    text-align: center;
+}
+
+.arc-gallery__body {
+    max-width: 58ch;
+    margin: 0 auto;
+    font-size: 1.08rem;
+    line-height: 1.66;
+    color: var(--rl-ink);
+    text-align: left;
+    white-space: pre-wrap;
+}
 .arc-gallery__status {
     position: absolute;
     top: var(--arc-face-pad);
@@ -208,66 +332,7 @@
     color: var(--rl-favorite);
 }
 
-/* Front copy sits inside a padded vertical safe zone clear of corner badges. */
-.arc-gallery__fit {
-    flex: 1;
-    min-height: 0;
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    padding: 28px 12px 12px;
-    box-sizing: border-box;
-}
-
-.arc-gallery__fit--overflow {
-    align-items: flex-start;
-    overflow-y: auto;
-    touch-action: pan-y;
-}
-
-.arc-gallery__title,
-.arc-gallery__body {
-    width: 100%;
-    margin: 0;
-    font-family: var(--rl-font-sans);
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.arc-gallery__title {
-    font-family: var(--rl-font-serif);
-    font-weight: 500;
-    font-optical-sizing: auto;
-    line-height: 1.16;
-    letter-spacing: -0.02em;
-    color: var(--rl-ink);
-    text-align: center;
-}
-
-.arc-gallery__title[data-size='lg'] {
-    letter-spacing: -0.03em;
-}
-
-.arc-gallery__title[data-size='md'] {
-    letter-spacing: -0.015em;
-}
-
-.arc-gallery__title[data-size='sm'] {
-    letter-spacing: -0.005em;
-    line-height: 1.24;
-}
-
-.arc-gallery__body {
-    max-width: 58ch;
-    margin: 0 auto;
-    font-size: 1.05rem;
-    line-height: 1.65;
-    color: var(--rl-ink);
-    text-align: left;
-    white-space: pre-wrap;
-}
+/* Status indicator: color + icon shape for color-vision accessibility. */
 
 .arc-gallery__body p,
 .arc-gallery__body ul,
@@ -303,15 +368,15 @@
 
 @media (max-width: 720px) {
     .arc-gallery:not(.arc-gallery--row) .arc-gallery__card {
-        --arc-face-pad: 20px;
-        width: 260px;
-        height: 360px;
-        margin-left: -130px;
-        margin-top: -180px;
+        --arc-face-pad: 22px;
+        width: 300px;
+        height: 440px;
+        margin-left: -150px;
+        margin-top: -220px;
     }
 
     .arc-gallery--row .arc-gallery__card {
-        --arc-face-pad: 20px;
+        --arc-face-pad: 22px;
         width: var(--row-w);
         height: var(--row-h);
         margin-left: calc(var(--row-w) / -2);
@@ -323,7 +388,16 @@
     }
 
     .arc-gallery__fit {
-        padding: 24px 6px 8px;
+        padding: 20px 6px 24px;
+    }
+
+    .arc-gallery__title {
+        font-size: 1.45rem;
+    }
+
+    .arc-gallery__body {
+        font-size: 1rem;
+        line-height: 1.6;
     }
 }
 

@@ -368,27 +368,23 @@
 
 /* Keep secondary scroll containers quiet; the content remains scrollable. */
 .app-root .stats-view__list,
-.app-root .arc-gallery__face--back,
 .app-root .edit-board {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--rl-ink) 20%, transparent) transparent;
 }
 
 .app-root .stats-view__list::-webkit-scrollbar,
-.app-root .arc-gallery__face--back::-webkit-scrollbar,
 .app-root .edit-board::-webkit-scrollbar {
     width: 6px;
     height: 6px;
 }
 
 .app-root .stats-view__list::-webkit-scrollbar-track,
-.app-root .arc-gallery__face--back::-webkit-scrollbar-track,
 .app-root .edit-board::-webkit-scrollbar-track {
     background: transparent;
 }
 
 .app-root .stats-view__list::-webkit-scrollbar-thumb,
-.app-root .arc-gallery__face--back::-webkit-scrollbar-thumb,
 .app-root .edit-board::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
@@ -397,20 +393,17 @@
 }
 
 .app-root .stats-view__list::-webkit-scrollbar-thumb:hover,
-.app-root .arc-gallery__face--back::-webkit-scrollbar-thumb:hover,
 .app-root .edit-board::-webkit-scrollbar-thumb:hover {
     background: color-mix(in srgb, var(--rl-ink) 32%, transparent);
     background-clip: padding-box;
 }
 
 .app-root--dark .stats-view__list,
-.app-root--dark .arc-gallery__face--back,
 .app-root--dark .edit-board {
     scrollbar-color: color-mix(in srgb, var(--rl-ink) 26%, transparent) transparent;
 }
 
 .app-root--dark .stats-view__list::-webkit-scrollbar-thumb,
-.app-root--dark .arc-gallery__face--back::-webkit-scrollbar-thumb,
 .app-root--dark .edit-board::-webkit-scrollbar-thumb {
     background: color-mix(in srgb, var(--rl-ink) 26%, transparent);
     background-clip: padding-box;

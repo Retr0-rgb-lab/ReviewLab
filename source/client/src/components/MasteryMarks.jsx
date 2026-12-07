@@ -29,7 +29,7 @@ export default function MasteryMarks({
                         title="Previous card (ArrowLeft)"
                         onClick={onPrev}
                     >
-                        <HugeiconsIcon icon={ArrowLeft01Icon} size={18} color="currentColor" aria-hidden="true" />
+                        <HugeiconsIcon icon={ArrowLeft01Icon} size={20} color="currentColor" aria-hidden="true" />
                     </button>
                 ) : null}
                 <button
@@ -40,7 +40,7 @@ export default function MasteryMarks({
                     aria-pressed={card.mastery === 'mastered'}
                     onClick={() => onMastery(card.id, 'mastered')}
                 >
-                    <HugeiconsIcon icon={Tick02Icon} size={24} color="currentColor" aria-hidden="true" />
+                    <HugeiconsIcon icon={Tick02Icon} size={26} color="currentColor" aria-hidden="true" />
                 </button>
                 {total > 0 ? (
                     <span className="mastery-marks__progress" aria-label={`Card ${index + 1} of ${total}`}>
@@ -55,7 +55,7 @@ export default function MasteryMarks({
                     aria-pressed={card.mastery === 'unmastered'}
                     onClick={() => onMastery(card.id, 'unmastered')}
                 >
-                    <HugeiconsIcon icon={MultiplicationSignIcon} size={24} color="currentColor" aria-hidden="true" />
+                    <HugeiconsIcon icon={MultiplicationSignIcon} size={26} color="currentColor" aria-hidden="true" />
                 </button>
                 {showNav ? (
                     <button
@@ -65,7 +65,7 @@ export default function MasteryMarks({
                         title="Next card (ArrowRight)"
                         onClick={onNext}
                     >
-                        <HugeiconsIcon icon={ArrowRight01Icon} size={18} color="currentColor" aria-hidden="true" />
+                        <HugeiconsIcon icon={ArrowRight01Icon} size={20} color="currentColor" aria-hidden="true" />
                     </button>
                 ) : null}
             </div>

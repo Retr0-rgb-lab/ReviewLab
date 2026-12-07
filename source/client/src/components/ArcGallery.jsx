@@ -17,91 +17,53 @@ const DRAG_COMMIT = 56
 const DRAG_HISTORY_MS = 90
 const DRAG_FLICK = 0.65
 
-const ROW_WIDE = { w: 520, h: 360 }
-const ROW_DESK = { w: 460, h: 320 }
-const ROW_MID = { w: 400, h: 280 }
-const ROW_NARROW = { w: 280, h: 200 }
+const ROW_WIDE = { w: 640, h: 432 }
+const ROW_DESK = { w: 560, h: 386 }
+const ROW_MID = { w: 460, h: 332 }
 const DECK_PEEK_X = 26
 const DECK_PEEK_Y = -20
 
-// Estimates a comfortable font size from box dimensions and text length in a
-// single pass without running a multi-step DOM reflow loop.
-function estimateFitFontSize(width, height, text, min, max, ceiling, isBody) {
-    const cap = ceiling ? Math.min(max, ceiling) : max
-    if (width < 8 || height < 8) {
-        return min
-    }
-    const raw = typeof text === 'string' ? text : ''
-    const len = Math.max(1, Array.from(raw).length)
-    const lines = Math.max(1, raw.split('\n').length)
-    const usableW = Math.max(80, width - 24)
-    const usableH = Math.max(60, height - 36)
-    const lineHeight = isBody ? 1.6 : 1.18
-    const charRatio = isBody ? 0.54 : 0.58
-    const areaFactor = Math.sqrt((usableW * usableH) / (len * charRatio * lineHeight * 1.35))
-    const lineFactor = usableH / (lines * lineHeight * 1.1)
-    const rawSize = Math.floor(Math.min(areaFactor, lineFactor))
-    return Math.max(min, Math.min(cap, rawSize))
-}
-
-function sizeTier(px) {
-    if (px >= 38) return 'lg'
-    if (px >= 28) return 'md'
-    return 'sm'
-}
-
-function FittedCopy({ tag: Tag = 'div', className, min, max, ceiling = null, onFit = null, isBody = false, textValue = '', children }) {
+function ScrollableCopy({ tag: Tag = 'div', className, measureKey = '', children }) {
     const boxRef = useRef(null)
-    const textRef = useRef(null)
-    const [boxSize, setBoxSize] = useState({ w: 0, h: 0 })
+    const contentRef = useRef(null)
+    const [overflow, setOverflow] = useState(false)
 
     useLayoutEffect(() => {
         const box = boxRef.current
-        if (!box) {
+        const content = contentRef.current
+        if (!box || !content) {
             return undefined
         }
         let raf = 0
-        const read = () => {
-            const w = box.clientWidth
-            const h = box.clientHeight
-            setBoxSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
+        const check = () => {
+            if (box.clientHeight < 8) {
+                return
+            }
+            const styles = getComputedStyle(box)
+            const padY = (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0)
+            const available = box.clientHeight - padY
+            const next = content.scrollHeight > available + 2 || box.scrollHeight > box.clientHeight + 2
+            setOverflow((prev) => (prev === next ? prev : next))
         }
-        read()
+        check()
         const observer = new ResizeObserver(() => {
             cancelAnimationFrame(raf)
-            raf = requestAnimationFrame(read)
+            raf = requestAnimationFrame(check)
         })
         observer.observe(box)
+        observer.observe(content)
         return () => {
             cancelAnimationFrame(raf)
             observer.disconnect()
         }
-    }, [])
-
-    const fontSize = useMemo(
-        () => estimateFitFontSize(boxSize.w, boxSize.h, textValue, min, max, ceiling, isBody),
-        [boxSize.w, boxSize.h, textValue, min, max, ceiling, isBody],
-    )
-
-    useLayoutEffect(() => {
-        onFit?.(fontSize)
-        const box = boxRef.current
-        const text = textRef.current
-        if (!box || !text || boxSize.h < 8) {
-            return
-        }
-        const overflow = text.scrollHeight > box.clientHeight + 2 || text.scrollWidth > box.clientWidth + 2
-        box.classList.toggle('arc-gallery__fit--overflow', overflow)
-    }, [fontSize, boxSize.w, boxSize.h, textValue, onFit])
+    }, [measureKey])
 
     return (
-        <div className="arc-gallery__fit" ref={boxRef}>
-            <Tag
-                ref={textRef}
-                className={className}
-                data-size={Tag === 'h2' ? sizeTier(fontSize) : undefined}
-                style={{ fontSize: `${fontSize}px` }}
-            >
+        <div
+            ref={boxRef}
+            className={overflow ? 'arc-gallery__fit arc-gallery__fit--overflow' : 'arc-gallery__fit'}
+        >
+            <Tag ref={contentRef} className={`arc-gallery__fit-inner ${className}`}>
                 {children}
             </Tag>
         </div>
@@ -180,7 +142,10 @@ function deckPlace(index, activeIndex, length) {
 
 export function rowSizeFor(viewport) {
     if (viewport < 720) {
-        return ROW_NARROW
+        return {
+            w: Math.max(252, Math.min(360, viewport - 104)),
+            h: 276,
+        }
     }
     if (viewport < 1100) {
         return ROW_MID
@@ -224,7 +189,6 @@ export default function ArcGallery({
     const flippedRef = useRef({})
     const galleryRef = useRef(null)
     const [fitted, setFitted] = useState(null)
-    const [titleSize, setTitleSize] = useState(52)
 
     const cardSize = large && fitted
         ? fitted
@@ -428,14 +392,21 @@ export default function ArcGallery({
         const scrollBox = event.target instanceof Element
             ? event.target.closest('.arc-gallery__fit--overflow')
             : null
-        const canScrollBack = Boolean(scrollBox && scrollBox.scrollHeight > scrollBox.clientHeight + 2)
+        const canScroll = Boolean(scrollBox && scrollBox.scrollHeight > scrollBox.clientHeight + 2)
+        if (canScroll && scrollBox) {
+            const rect = scrollBox.getBoundingClientRect()
+            const barWidth = Math.max(16, scrollBox.offsetWidth - scrollBox.clientWidth)
+            if (event.clientX >= rect.right - barWidth) {
+                return
+            }
+        }
         dragRef.current = {
             pointerId: event.pointerId,
             startX: event.clientX,
             startY: event.clientY,
             slop: event.pointerType === 'touch' ? SLOP.coarse : SLOP.fine,
             mode: 'pending',
-            canScrollBack,
+            canScroll,
             hist: [],
         }
     }, [dragEnabled, stopMotion])
@@ -451,7 +422,7 @@ export default function ArcGallery({
             if (Math.hypot(dx, dy) < gesture.slop) {
                 return
             }
-            if (gesture.canScrollBack && Math.abs(dy) > Math.abs(dx) * 1.2) {
+            if (gesture.canScroll && Math.abs(dy) > Math.abs(dx) * 1.2) {
                 gesture.mode = 'scroll'
                 return
             }
@@ -583,16 +554,13 @@ export default function ArcGallery({
                             {card.favorite ? (
                                 <HugeiconsIcon className="arc-gallery__star" icon={StarIcon} size={18} fill="currentColor" aria-hidden="true" />
                             ) : null}
-                            <FittedCopy
+                            <ScrollableCopy
                                 tag="h2"
                                 className="arc-gallery__title"
-                                min={22}
-                                max={56}
-                                onFit={isActive ? setTitleSize : null}
-                                textValue={shownTitle}
+                                measureKey={`${cardSize.w}x${cardSize.h}:${shownTitle}`}
                             >
                                 {shownTitle}
-                            </FittedCopy>
+                            </ScrollableCopy>
                             {!large && isActive && !hasFlipped ? (
                                 <span className="arc-gallery__face-hint" aria-hidden="true">Click or Enter to flip</span>
                             ) : null}
@@ -604,16 +572,12 @@ export default function ArcGallery({
                                 <span className="arc-gallery__back-tag">Answer</span>
                                 <span className="arc-gallery__back-question">{shownTitle}</span>
                             </div>
-                            <FittedCopy
+                            <ScrollableCopy
                                 className="arc-gallery__body"
-                                min={16}
-                                max={32}
-                                ceiling={titleSize}
-                                isBody
-                                textValue={shownBody || 'This card has no content yet.'}
+                                measureKey={`${cardSize.w}x${cardSize.h}:${shownBody || ''}:${flipped}`}
                             >
                                 {renderedBody || 'This card has no content yet.'}
-                            </FittedCopy>
+                            </ScrollableCopy>
                         </div>
                     )
                     const faceNode = (
