@@ -367,7 +367,8 @@ the keyboard handling and one in a style sheet.
 | MiniMax Code | `source/client/src/views.css` | The buttons of a confirmation are 44px tall at 720px and below, as the design system asks of every control. |
 | MiniMax Code | `source/tests/cases.mjs` | Check `O.2` for `viewOwnsKey`. |
 | MiniMax Code | `docs/screenshots/` | The eight pictures of the walkthrough of section 13, taken with the browser tool. |
-| MiniMax Code | `ai-use.md` | The model of this round and of 7 December 2026, the fourteen endpoints in the contract check, the record that the SQL was applied and verified, and this list. |
+| MiniMax Code | `docs/report/report.tex`, `docs/report/figures/`, `report.pdf` | The report, rewritten in LaTeX. The architecture, component and entity diagrams are drawn with TikZ, the endpoint table carries the fourteen endpoints with their status codes, the testing chapter carries the 81 checks and the walkthrough of section 13, and the appendices carry the user manual, this record and the thirteen pictures. The compiled PDF is `report.pdf` in the repository root. |
+| MiniMax Code | `ai-use.md` | The model of this round and of 7 December 2026, the fourteen endpoints in the contract check, the record that the SQL was applied and verified, the report, and this list. |
 
 ## How the code was verified
 
@@ -382,11 +383,14 @@ checked. These are the checks that were run.
 - The SQL: the three SQL files are parsed with a PostgreSQL parser, and they
   were applied to the live Supabase project with the Supabase CLI on
   20 November 2026. All three files were accepted by the database.
-- The API against the live database: 21 checks of the access rules of
-  `source/TEST-PLAN.md` section 7, run with the publishable key the way the
-  browser does. 21 passed, 0 failed. They cover the status codes, the error
-  codes, the limits of the names and of the bodies, the count of a delete and
-  the refusal of a direct write to the tables.
+- The API against the live database: the access rules of
+  `source/TEST-PLAN.md` section 7, called with the publishable key the way the
+  browser does. The table of section 7 carries a result on nineteen of its
+  twenty-eight rows, and every one of them answers what the row expects: the
+  status codes, the error codes, the limits of the names and of the bodies, the
+  count of a delete, the refusal of a direct write to the tables, the grants
+  and the policies. The nine rows that write a row were not called, and the
+  table says so.
 - The functions of the client: `cd source && npm test` runs 72 checks of the
   pure functions, with the Supabase client replaced by a stub that records the
   calls. 72 passed, 0 failed on 7 December 2026. They cover the rules of the
@@ -439,6 +443,13 @@ checked. These are the checks that were run.
   answers what the table expects. The rows that write a row were not called.
 - The build after the two fixes: `cd source && npx vite build` succeeds, 6633
   modules, `dist/assets/index-Dse9jgrH.js` 794 kB.
+- The report: `docs/report/report.tex` compiles with `pdflatex`, run twice, with
+  no error and no overfull box, and the result is `report.pdf` in the repository
+  root. Its figures are the five pictures of the views of 30 November 2026 and
+  the eight pictures of the walkthrough of section 13.
+- The deployment after the push of 9 December 2026: the address serves the
+  bundle `assets/index-Dse9jgrH.js`, the same asset name as the local build of
+  the same source.
 
 ## Third-party code
 
