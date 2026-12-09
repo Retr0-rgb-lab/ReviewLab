@@ -123,7 +123,7 @@ project before a demonstration.
 2. **No spaced repetition and no history.** A card has three states: unmarked,
    mastered and not mastered. Rounds are not stored, and a review pass lives in
    the browser only while the zen mode is open.
-3. **Plain text.** Card bodies have no rich text and no images.
+3. **Plain text.** Card bodies support five lightweight formatting marks (`**bold**`, `*italic*`, `__underline__`, `~~strikethrough~~`, and bullet/numbered lists) with no rich text or images.
 4. **360px floor.** The three views, the search layer and the editor are all
    usable from 360px wide.
 5. **The favorites filter** shows only the favorite cards of the current level.

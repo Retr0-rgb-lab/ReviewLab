@@ -369,6 +369,7 @@ the keyboard handling and one in a style sheet.
 | MiniMax Code | `docs/screenshots/` | The eight pictures of the walkthrough of section 13, taken with the browser tool. |
 | MiniMax Code | `docs/report/report.tex`, `docs/report/figures/`, `report.pdf` | The report, rewritten in LaTeX. The architecture, component and entity diagrams are drawn with TikZ, the endpoint table carries the fourteen endpoints with their status codes, the testing chapter carries the 81 checks and the walkthrough of section 13, and the appendices carry the user manual, this record and the thirteen pictures. The compiled PDF is `report.pdf` in the repository root. |
 | MiniMax Code | `ai-use.md` | The model of this round and of 7 December 2026, the fourteen endpoints in the contract check, the record that the SQL was applied and verified, the report, and this list. |
+| Antigravity (Gemini) | `docs/report/figures/`, `docs/report/report.tex`, `report.pdf`, `README.md`, `ai-use.md` | Seeded clean demo data via Supabase RPC, ran live headless Chromium CDP verification on `https://review-lab-nine.vercel.app` (1440/768/360 px overflow, 44 px tap targets, blank-title guard, hard-reload persistence, zero console errors), captured 12 fresh screenshots, overhauled `report.tex` to fix specification/code mismatches and cite all figures/tables/listings cleanly, compiled `report.pdf`, and synced `README.md`. |
 
 ## How the code was verified
 
