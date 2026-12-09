@@ -370,6 +370,12 @@
     .app-shell .app-shell__content {
         padding: 12px;
     }
+
+    /* A finger needs 44px. The two buttons of every confirmation, the delete
+       one included, were the last controls that still stood at 40px. */
+    .confirm-dialog__button {
+        min-height: var(--rl-tap-min);
+    }
 }
 
 /* Keep secondary scroll containers quiet; the content remains scrollable. */

@@ -3,7 +3,9 @@
 ReviewLab is a single-user study app for the COMP3421 project of Huang Haoran
 (24101322D). A file tree holds folders and cards. The ordinary view browses one
 level, the zen mode reviews one card at a time, and the statistics view shows
-the marks of the current level.
+the marks of the current level. Going through every card of a level once closes
+a pass in the zen mode, and the statistics view can clear the marks of a level
+so that another round can start.
 
 The browser talks to Supabase only. There is no second server and no login.
 
@@ -47,7 +49,7 @@ must come second.
 
 1. `source/database/schema.sql` — the two tables, the constraints, the triggers
    and the indexes.
-2. `source/database/api.sql` — the thirteen endpoints and the four helper
+2. `source/database/api.sql` — the fourteen endpoints and the four helper
    functions.
 3. `source/server/policies.sql` — the access rules and the grants.
 4. `source/database/seed.sql` — only when the tree is empty.
@@ -58,9 +60,15 @@ Check the result:
 select count(*) from pg_proc where proname like 'api\_%';
 ```
 
-The answer must be 17: thirteen endpoints, three validation helpers and
+The answer must be 18: fourteen endpoints, three validation helpers and
 `api_fail`. The seed builds one new tree, so do not run it on a tree that
 already has data.
+
+A database that already runs the API and only needs the way to clear the marks
+of a level can run
+`source/database/migrations/20261207_add_clear_level_marks.sql` instead of the
+four files. It adds one function and its grant, and it can be run more than
+once.
 
 ## Run
 
@@ -113,7 +121,8 @@ project before a demonstration.
    change it. The database rules still hold for every client, because the
    browser can only call the functions of `source/database/api.sql`.
 2. **No spaced repetition and no history.** A card has three states: unmarked,
-   mastered and not mastered. Rounds are not stored.
+   mastered and not mastered. Rounds are not stored, and a review pass lives in
+   the browser only while the zen mode is open.
 3. **Plain text.** Card bodies have no rich text and no images.
 4. **360px floor.** The three views, the search layer and the editor are all
    usable from 360px wide.

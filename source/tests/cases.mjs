@@ -21,7 +21,7 @@ import {
     searchRows,
 } from '../client/src/views/searchActions.js'
 import { visibleTreeRows } from '../client/src/components/FileTree.jsx'
-import { isOverlayOpen, pushOverlay, topOverlayId } from '../client/src/overlayStack.js'
+import { isOverlayOpen, pushOverlay, topOverlayId, viewOwnsKey } from '../client/src/overlayStack.js'
 
 import {
     clearLevelMarks,
@@ -215,6 +215,18 @@ check('O.1', 'an overlay stack is last in first out and reports when it is empty
     release()
     assert.equal(isOverlayOpen(), false)
     assert.equal(topOverlayId(), null)
+})
+
+check('O.2', 'a key press that an overlay took never belongs to the view, even after the overlay closed', () => {
+    assert.equal(viewOwnsKey({ defaultPrevented: false }), true)
+    assert.equal(viewOwnsKey({}), true)
+    const release = pushOverlay('pass-summary')
+    assert.equal(viewOwnsKey({ defaultPrevented: false }), false)
+    // The overlay closed on this press, so the stack is empty again, but the
+    // press was already taken: the view must not act on it.
+    release()
+    assert.equal(viewOwnsKey({ defaultPrevented: true }), false)
+    assert.equal(viewOwnsKey({ defaultPrevented: false }), true)
 })
 
 check('S.12', 'a row of the palette shows the name of the item and the path above it', () => {

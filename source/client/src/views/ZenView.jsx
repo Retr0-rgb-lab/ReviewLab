@@ -18,7 +18,7 @@ import { Cancel01Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import ArcGallery, { rowSizeFor, wrapIndex } from '../components/ArcGallery.jsx'
 import MasteryMarks from '../components/MasteryMarks.jsx'
 import Overlay from '../components/Overlay.jsx'
-import { isOverlayOpen } from '../overlayStack.js'
+import { isOverlayOpen, viewOwnsKey } from '../overlayStack.js'
 import { useLevel, writeCard } from '../dataStore.js'
 import { folderPath, statsPath } from './routes.js'
 import { firstCardWithMastery, passIsClosed, passSummaryText } from './reviewPass.js'
@@ -251,10 +251,12 @@ export default function ZenView({
     }
 
     // Escape leaves the zen mode. A field that has the focus keeps the key:
-    // the input ends first and the zen mode stays.
+    // the input ends first and the zen mode stays. A dialog that closes on
+    // the same press keeps the zen mode as well: the overlay took the key,
+    // so the zen mode does not act on it a second time.
     useEffect(() => {
         function onKeyDown(event) {
-            if (event.key !== 'Escape' || isOverlayOpen()) {
+            if (event.key !== 'Escape' || !viewOwnsKey(event)) {
                 return
             }
             const target = event.target

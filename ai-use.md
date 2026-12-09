@@ -6,9 +6,11 @@ tool, the file and the purpose. The rows are in the order the work happened.
 
 Model versions: Grok (xAI) ran as the agent of the 30 November 2026 rounds and
 the 30 November 2026 cache and overlay work. MiniMax Code ran the 20 November
-2026 API round. The exact build number of each was not recorded; the tools are
-named, the files they touched are listed below, and the checks are in the
-verification section.
+2026 API round, the 7 December 2026 review-pass round and the 9 December 2026
+round; the model of the last two was MiniMax-M4. The Antigravity rounds of 6
+and 7 December 2026 are recorded as Antigravity (Gemini). The exact build
+number of the earlier rounds was not recorded; the tools are named, the files
+they touched are listed below, and the checks are in the verification section.
 
 The rows of Grok describe the first part of the project. Where a later change
 made a row untrue, the row says so. The rows of MiniMax Code describe the
@@ -154,7 +156,7 @@ The API layer and the components that were still empty.
 
 | Tool | File | Purpose |
 |---|---|---|
-| MiniMax Code | `source/API.md` | The API contract: the thirteen endpoints with their arguments, their answers and their status codes, the error codes, the rules the database enforces and the access model. The endpoint table is the same table the report uses. |
+| MiniMax Code | `source/API.md` | The API contract: the thirteen endpoints of that round (fourteen since 7 December 2026) with their arguments, their answers and their status codes, the error codes, the rules the database enforces and the access model. The endpoint table is the same table the report uses. |
 | MiniMax Code | `source/TEST-PLAN.md` | The test plan: the manual test table for the path a new user takes, the rule tests, the responsive checks, the persistence and deployment checks and the checks of the access rules. |
 | MiniMax Code | `source/client/src/api.js` | The wrapper around `supabase.rpc`. It turns the answer of the API into `{ data }` or `{ error }`, and it turns a missing function into the instruction to run `api.sql`. |
 | MiniMax Code | `source/client/src/pendingCommit.js` | The registry that lets the application save the change that is being edited before the search layer opens. |
@@ -185,7 +187,7 @@ The API layer and the components that were still empty.
 | MiniMax Code | `source/database/schema.sql` | The column `ord` and the sequence `reviewlab_ord_seq` that carry the insertion order, and the ordering indexes that use them. |
 | MiniMax Code | `source/server/policies.sql` | The access rules: the two blanket policies for the `anon` role were removed, the role has no grants on the tables, and it may only execute the API functions. On 20 November 2026 the file was changed again, after the live test found that a policy named `folders_anon_all` had survived: the policies are now looked up and every one of them on the two tables is dropped. |
 | MiniMax Code | `source/tests/run.mjs` | The runner of the checks of the functions. It bundles the application with esbuild and replaces the icon package, the Astryx components and the Supabase client with stubs. |
-| MiniMax Code | `source/tests/cases.mjs` | The first checks of the pure functions: the rules of the search, the validation of the names, the titles and the bodies, the counters of the statistics, the sentence of the delete confirmation and the calls that the client sends to the API. The file now holds 66 checks. |
+| MiniMax Code | `source/tests/cases.mjs` | The first checks of the pure functions: the rules of the search, the validation of the names, the titles and the bodies, the counters of the statistics, the sentence of the delete confirmation and the calls that the client sends to the API. The file now holds 81 checks. |
 | MiniMax Code | `source/tests/stubs/supabase.js` | The stand-in for the Supabase client. It records the calls, so a test can check the name of the function and the arguments that the client sends. |
 | MiniMax Code | `source/tests/stubs/hugeicons.js` | The stand-in for the icon package. |
 | MiniMax Code | `source/tests/stubs/astryx.js` | The stand-in for the Astryx components. |
@@ -349,13 +351,31 @@ count the cards as they are now.
 | Antigravity (Gemini) | `source/client/src/dataStore.js`, `source/client/src/views/StatsView.jsx`, `StatsView.css`, `views.css` | Bumped `fieldSeq` inside `clearMarks` to guard against stale in-flight mastery writes, closed/reset the clear confirmation on folder switch, added `.confirm-dialog__error` danger styling, and refined action button hover states. |
 | Antigravity (Gemini) | `source/tests/cases.mjs`, `ai-use.md` | Added check `P.4` for `resolveInitialIndex` (80 checks total) and updated the verification record. |
 
+## MiniMax Code, 9 December 2026
+
+The wrap-up before the report. The walkthrough of section 13 of the test plan
+found two defects, so this round changed application code as well: one fix in
+the keyboard handling and one in a style sheet.
+
+| Tool | File | Purpose |
+|---|---|---|
+| MiniMax Code | `source/database/migrations/20261207_add_clear_level_marks.sql` | Applied to the live Supabase project `byxvejnivrlomobcgztt` through the Management API, and checked with one query afterwards. |
+| MiniMax Code | `README.md` | The endpoint count (fourteen) and the function count (18), the migration for a database that already runs the API, the review pass in the introduction and in the known limitations. |
+| MiniMax Code | `source/TEST-PLAN.md` | Rows 7.25 and 7.27 and the list of endpoints now name fourteen endpoints. The results of the sixteen rows of section 13, the rows that complete the table of section 9, and the run of 9 December 2026. |
+| MiniMax Code | `source/client/src/overlayStack.js` | `viewOwnsKey`, which tells a view that a key press an overlay already took does not belong to it. |
+| MiniMax Code | `source/client/src/views/ZenView.jsx` | The `Esc` handler of the zen mode asks `viewOwnsKey` instead of reading the overlay stack, so the dialog of the end of a pass no longer takes the zen mode with it. |
+| MiniMax Code | `source/client/src/views.css` | The buttons of a confirmation are 44px tall at 720px and below, as the design system asks of every control. |
+| MiniMax Code | `source/tests/cases.mjs` | Check `O.2` for `viewOwnsKey`. |
+| MiniMax Code | `docs/screenshots/` | The eight pictures of the walkthrough of section 13, taken with the browser tool. |
+| MiniMax Code | `ai-use.md` | The model of this round and of 7 December 2026, the fourteen endpoints in the contract check, the record that the SQL was applied and verified, and this list. |
+
 ## How the code was verified
 
 The specification and the assessment guide ask how the AI written code was
 checked. These are the checks that were run.
 
 - The build: `cd source && npx vite build` succeeds with no error.
-- The contract: a script compares the thirteen endpoints of `source/API.md` with
+- The contract: a script compares the fourteen endpoints of `source/API.md` with
   the functions in `source/database/api.sql`, with the grants in
   `source/server/policies.sql` and with every call in the client. The names and
   the arguments match on all four sides.
@@ -381,9 +401,14 @@ checked. These are the checks that were run.
   first card of a state, the initial zen card index (`P.4`), the call that clears the
   marks, the sentence of that confirmation, and the presence of the new endpoint in
   `api.sql`, in `policies.sql` and in `API.md`.
-- The new SQL of `feature/review-pass` was **not** applied to the live database.
-  Until `api_clear_level_marks` is applied there, the browser answers a clear
-  with the message that asks for `api.sql` to be run.
+- The new SQL of `feature/review-pass` was applied to the live database on
+  9 December 2026 with `source/database/migrations/20261207_add_clear_level_marks.sql`,
+  run through the Supabase Management API with the access token of the Supabase
+  CLI. The database answers with 18 `api_%` functions, `api_clear_level_marks`
+  is `security definer` with a pinned `search_path`, and the `anon` role may
+  execute it. The same query shows that `api_list_level` and `api_list_tree`
+  now return `body` and `favorite`, that `cards` has the `favorite` column,
+  that row level security is on and that no policy is left on the two tables.
 - The application in a browser: on 21 November 2026 the built application was
   served and the path of the test plan was walked through against the live
   database, at the level of the document and of the state of the controls. The
@@ -397,6 +422,23 @@ checked. These are the checks that were run.
   that section and the adjustments specification, and the design-system
   specification was written from the same pass. The round before this one was
   the only one that was left out on purpose.
+- The functions of the client on 9 December 2026: `cd source && npm test` runs
+  81 checks. 81 passed, 0 failed. The new one is `O.2`, which holds the rule
+  that a key press an overlay took does not belong to the view.
+- The review pass in a browser: the sixteen rows of section 13 of
+  `source/TEST-PLAN.md` were walked through on 9 December 2026 in Chrome
+  DevTools, on the dev server against the live database, at 1440 px and again
+  at 360 px. Fifteen rows pass. Row 13.15 was not walked through, because the
+  function it needs to be missing is applied to the live database. The
+  walkthrough found the two defects that this round fixed. The marks of the
+  shared tree were put back afterwards, and the database was compared with the
+  state before the walkthrough.
+- The access rules on 9 December 2026: rows 7.3 to 7.8, 7.16, 7.18 to 7.24,
+  7.26, 7.27 and 7.28 of section 7 of `source/TEST-PLAN.md` were called again
+  with the publishable key of the running application. Every one of them
+  answers what the table expects. The rows that write a row were not called.
+- The build after the two fixes: `cd source && npx vite build` succeeds, 6633
+  modules, `dist/assets/index-Dse9jgrH.js` 794 kB.
 
 ## Third-party code
 

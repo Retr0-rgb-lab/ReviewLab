@@ -247,12 +247,12 @@ this document.
 |---|---|---|---|---|
 | 7.1 | `POST /rest/v1/rpc/api_get_root` | 200 with the root folder | 200 with the root folder | pass |
 | 7.2 | `POST /rest/v1/rpc/api_list_level` with a valid folder id | 200 with the folders and the cards of that level | 200, three cards | pass |
-| 7.3 | `POST /rest/v1/rpc/api_list_level` with an unknown folder id | 404 with the code `NOT_FOUND` | 404 | pass |
-| 7.4 | `POST /rest/v1/rpc/api_list_tree` | 200 with every row of both tables | 200 | pass |
-| 7.5 | `POST /rest/v1/rpc/api_list_level` returns `body` on every card | the first card has a `body` key | no `body` key: the live database still runs the old function. Run `source/database/api.sql` again | **fail** |
-| 7.6 | `POST /rest/v1/rpc/api_delete_impact` for a folder with a subfolder | 200 with the number of folders and the number of cards below it | NOT WALKED THROUGH | pending |
-| 7.7 | `POST /rest/v1/rpc/api_create_folder` with an empty name | 400 with the code `EMPTY_NAME` | NOT WALKED THROUGH | pending |
-| 7.8 | `POST /rest/v1/rpc/api_create_folder` with a name of 121 characters | 400 with the code `NAME_TOO_LONG` | NOT WALKED THROUGH | pending |
+| 7.3 | `POST /rest/v1/rpc/api_list_level` with an unknown folder id | 404 with the code `NOT_FOUND` | 404, `NOT_FOUND: That folder does not exist.` | pass |
+| 7.4 | `POST /rest/v1/rpc/api_list_tree` | 200 with every row of both tables | 200, `folders` and `cards` with the six cards | pass |
+| 7.5 | `POST /rest/v1/rpc/api_list_level` returns `body` on every card | the first card has a `body` key | 200, and the first card has `body` and `favorite`. The live database runs the function of 7 December | pass |
+| 7.6 | `POST /rest/v1/rpc/api_delete_impact` for a folder with a subfolder | 200 with the number of folders and the number of cards below it | 200, `folder_count` 3 and `card_count` 6 for the root folder | pass |
+| 7.7 | `POST /rest/v1/rpc/api_create_folder` with an empty name | 400 with the code `EMPTY_NAME` | 400, `EMPTY_NAME: Folder name cannot be empty.` | pass |
+| 7.8 | `POST /rest/v1/rpc/api_create_folder` with a name of 121 characters | 400 with the code `NAME_TOO_LONG` | 400, `NAME_TOO_LONG: Folder name cannot be longer than 120 characters.` | pass |
 | 7.9 | `POST /rest/v1/rpc/api_create_folder` with a name of 120 characters | 200, the name is accepted | NOT WALKED THROUGH | pending |
 | 7.10 | `POST /rest/v1/rpc/api_create_card` | 200. The title is `New page`, the body is empty, the mastery is `unmarked` and the card is not a favorite | NOT WALKED THROUGH | pending |
 | 7.11 | `POST /rest/v1/rpc/api_set_mastery` with `mastered` | 200, the card comes back with that mastery and a new `updated_at` | NOT WALKED THROUGH | pending |
@@ -260,25 +260,30 @@ this document.
 | 7.13 | `POST /rest/v1/rpc/api_set_mastery` with `unknown` | 400 with the code `INVALID_MASTERY` | NOT WALKED THROUGH | pending |
 | 7.14 | `POST /rest/v1/rpc/api_set_favorite` with `true` | 200, the card comes back with `favorite` set to true and a new `updated_at` | NOT WALKED THROUGH | pending |
 | 7.15 | `POST /rest/v1/rpc/api_set_favorite` with `false` | 200, the card comes back with `favorite` set to false | NOT WALKED THROUGH | pending |
-| 7.16 | `POST /rest/v1/rpc/api_update_card_body` with a body of 4001 characters | 400 with the code `BODY_TOO_LONG` | NOT WALKED THROUGH | pending |
+| 7.16 | `POST /rest/v1/rpc/api_update_card_body` with a body of 4001 characters | 400 with the code `BODY_TOO_LONG` | 400, `BODY_TOO_LONG: Card body cannot be longer than 4000 characters.` | pass |
 | 7.17 | `POST /rest/v1/rpc/api_update_card_body` with an empty body | 200, an empty body is valid | NOT WALKED THROUGH | pending |
-| 7.18 | `POST /rest/v1/rpc/api_delete_folder` with the root folder id | 403 with the code `ROOT_DELETE_FORBIDDEN` | NOT WALKED THROUGH | pending |
-| 7.19 | `POST /rest/v1/rpc/api_delete_card` with an unknown id | 404 with the code `NOT_FOUND` | NOT WALKED THROUGH | pending |
-| 7.20 | `POST /rest/v1/folders` with the publishable key | 403. The `anon` role has no direct write on the tables | NOT WALKED THROUGH | pending |
-| 7.21 | `POST /rest/v1/cards` with the publishable key | 403. The `anon` role has no direct write on the tables | NOT WALKED THROUGH | pending |
+| 7.18 | `POST /rest/v1/rpc/api_delete_folder` with the root folder id | 403 with the code `ROOT_DELETE_FORBIDDEN` | 403, `ROOT_DELETE_FORBIDDEN: The root folder cannot be deleted.` | pass |
+| 7.19 | `POST /rest/v1/rpc/api_delete_card` with an unknown id | 404 with the code `NOT_FOUND` | 404, `NOT_FOUND: That card does not exist.` | pass |
+| 7.20 | `POST /rest/v1/folders` with the publishable key | 403. The `anon` role has no direct write on the tables | 401 with the PostgreSQL code 42501, `permission denied for table folders`. The request is refused, as in row 7.22 | pass |
+| 7.21 | `POST /rest/v1/cards` with the publishable key | 403. The `anon` role has no direct write on the tables | 401 with the PostgreSQL code 42501, `permission denied for table cards` | pass |
 | 7.22 | `GET /rest/v1/folders` with the publishable key | 403. The tables cannot be read directly either | 401, the request is refused | pass |
-| 7.23 | `GET /rest/v1/cards` with the publishable key | 403 | NOT WALKED THROUGH | pending |
-| 7.24 | `PATCH /rest/v1/cards` with the publishable key | 403. The mastery and the favorite may only be written through the functions | NOT WALKED THROUGH | pending |
-| 7.25 | Call each of the thirteen functions of the API once | Every one of them answers 200, and none of them answers 401 or 403 | NOT WALKED THROUGH | pending |
-| 7.26 | Call a name that is not a function, for example `/rest/v1/rpc/api_drop_everything` | 404. There is no other way into the data | NOT WALKED THROUGH | pending |
-| 7.27 | Look at the grants in the database | The `anon` role may call the thirteen endpoints and the three helpers, and nothing else. `api_fail` is revoked | NOT WALKED THROUGH | pending |
-| 7.28 | Look at the policies of the two tables | Row level security is on and there is no policy left for `anon`, so no row is reachable directly | NOT WALKED THROUGH | pending |
+| 7.23 | `GET /rest/v1/cards` with the publishable key | 403 | 401 with the PostgreSQL code 42501, `permission denied for table cards` | pass |
+| 7.24 | `PATCH /rest/v1/cards` with the publishable key | 403. The mastery and the favorite may only be written through the functions | 401 with the PostgreSQL code 42501, `permission denied for table cards`. The card is unchanged | pass |
+| 7.25 | Call each of the fourteen functions of the API once | Every one of them answers 200, and none of them answers 401 or 403 | NOT WALKED THROUGH | pending |
+| 7.26 | Call a name that is not a function, for example `/rest/v1/rpc/api_drop_everything` | 404. There is no other way into the data | 404 with `PGRST202`, the function does not exist | pass |
+| 7.27 | Look at the grants in the database | The `anon` role may call the fourteen endpoints and the three helpers, and nothing else. `api_fail` is revoked | 18 `api_%` functions: `anon` may execute the fourteen endpoints and the three helpers, and `api_fail` is revoked | pass |
+| 7.28 | Look at the policies of the two tables | Row level security is on and there is no policy left for `anon`, so no row is reachable directly | Both tables have row level security on, no policy is left, and `anon` has no select, insert or update on them | pass |
 
-The thirteen endpoints are `api_get_root`, `api_list_level`,
+Rows 7.3 to 7.8, 7.16, 7.18 to 7.24, 7.26, 7.27 and 7.28 were called again on
+9 December 2026 with the publishable key of the running application, sent the
+way the browser sends it. The rows that write a row were not called, so they
+still say so.
+
+The fourteen endpoints are `api_get_root`, `api_list_level`,
 `api_list_tree`, `api_delete_impact`, `api_create_folder`, `api_rename_folder`,
 `api_delete_folder`, `api_create_card`, `api_rename_card`,
-`api_update_card_body`, `api_set_mastery`, `api_set_favorite` and
-`api_delete_card`.
+`api_update_card_body`, `api_set_mastery`, `api_set_favorite`,
+`api_delete_card` and `api_clear_level_marks`.
 
 The script that runs these checks writes into the tree and cleans up after
 itself, so it is kept outside the repository.
@@ -315,6 +320,10 @@ and the Supabase client with the stubs in `source/tests/stubs`, so that the
 run is fast and the calls that the client would send can be read afterwards.
 
 **Result of the run on 30 November 2026: 66 checks, 66 passed, 0 failed.**
+
+**Result of the run on 9 December 2026: 81 checks, 81 passed, 0 failed.** The
+rows after `O.1` complete the table: they are the checks the table of
+30 November did not list.
 
 | # | What is checked | Result |
 |---|---|---|
@@ -365,6 +374,14 @@ run is fast and the calls that the client would send can be read afterwards.
 | C.1–C.5 | The state classes, the file-view button, the empty gallery, and every class written in the interface | PASS |
 | S.13–S.16 | The flattened groups, the path of a row, the root row, and the day across a daylight saving change | PASS |
 | O.1 | The overlay stack is last in, first out | PASS |
+| O.2 | A key press that an overlay took never belongs to the view, even after the overlay closed | PASS |
+| E.1–E.3 | The body of a card renders bold, italic, underline, strikethrough and the two lists, and the formatting toolbar toggles them | PASS |
+| S.17 | `highlightParts` splits the matches of a query and `bodySnippet` takes the excerpt around one | PASS |
+| V.6–V.7 | The limits of the client and of the database name the same numbers, and the endpoint that clears the marks is defined, granted and documented | PASS |
+| A.11 | Clearing the marks of a level calls `api_clear_level_marks` with the folder | PASS |
+| U.10–U.13 | The sentence of an error, the rows of the file tree, the unmarked cards of a level and the sentence of clearing | PASS |
+| C.6 | The card keeps its dimensions safe at 360px and grows across the breakpoints | PASS |
+| P.1–P.4 | A pass closes when every card was seen, the sentence of a pass, the first card of a state, and the card the zen mode opens on | PASS |
 
 The checks of the client are a floor and not a ceiling. They cover the pure
 functions of the rules, and they cannot see the screen, so the walkthrough of
@@ -382,9 +399,9 @@ looks at the screen, and the result of every line is written down.
 | 10.2 | The ordinary view at 360 px | The columns stack, nothing overlaps, and the dock does not cover the card | No sideways scroll, the top-bar controls are 44px tall, the card is 280px wide | pass |
 | 10.3 | The zen mode | The screen holds the card alone, the three small buttons sit in the top right corner, and nothing else is in the way | The card is 328 by 420 at the narrow width, the three buttons are 44px | pass |
 | 10.4 | The deck behind the card | The cards behind fan to the upper right and the front card stays readable | The deck fans up and right, the front card is unchanged | pass |
-| 10.5 | The back of a card | The body is readable, and a card without a body says `This card has no content yet.` | The back flips with Enter, and the empty card shows the sentence. The live level read does not carry `body` yet, so this row is the card without content | pass with the database note of row 7.5 |
+| 10.5 | The back of a card | The body is readable, and a card without a body says `This card has no content yet.` | The back flips with Enter, and the empty card shows the sentence. The live level read did not carry `body` on that day, so this row is the card without content; the live database has returned `body` since 9 December 2026 | pass with the database note of row 7.5 |
 | 10.6 | The mastery dial | The green arc and the red arc are two arcs, and the two numbers stand under the ring | The ring, the percent and the two numbers read as one block; the statistics view adds the tick and the cross | pass |
-| 10.7 | The dial of a level where nothing is marked | The whole ring is a neutral grey, there is no comet and no red arc | NOT WALKED THROUGH | pending |
+| 10.7 | The dial of a level where nothing is marked | The whole ring is a neutral grey, there is no comet and no red arc | After the marks of a level were cleared on 9 December 2026 the ring held the track only: the lit arc, the rest arc and the comet have no geometry, the value reads `0%`, and the dial is not given a rest colour | pass |
 | 10.8 | The search layer | The layer sits in the middle of the screen, the groups and the paths read well, and the background is dimmed | The listbox shows Today and Earlier, the first row is selected, the background is inert | pass |
 | 10.9 | The Dark theme | The text, the surfaces, the ring and the icons of all three views follow the theme, and the search layer follows it too | The theme survives a reload; the surfaces are warm black, not an inversion | pass |
 | 10.10 | The White theme | The same, and the contrast of the text is enough to read the body of a card | The warm paper and the ink pass the contrast check | pass |
@@ -441,29 +458,40 @@ pointer and the keyboard. The checks below passed after the fixes they name.
 
 These rows are for the three gaps the UX review found: no way to start a new
 round, no moment that says a pass is over, and a statistics view that was a
-dead end. None of them has been walked through in a browser yet, so every row
-says so.
+dead end. They were walked through in Chrome DevTools on 9 December 2026, on
+the dev server against the live database, at 1440 px and again at 360 px. The
+marks of the shared tree were put back afterwards, and the pictures of the
+walkthrough are in `docs/screenshots/`.
 
 | # | What to do | What should happen | Result |
 |---|---|---|---|
-| 13.1 | Open the statistics of a level that has cards | The ring panel shows `Mastery share`, the completion rate with its numerator and denominator, the unmarked line, and `Review this level` | NOT WALKED THROUGH |
-| 13.2 | Click `Review this level` | The zen mode opens on the oldest card of the level | NOT WALKED THROUGH |
-| 13.3 | In a level with a card that is not mastered, click `Start at the first not mastered` | The zen mode opens on that card | NOT WALKED THROUGH |
-| 13.4 | Click `Start at the first unmarked` | The zen mode opens on the oldest unmarked card | NOT WALKED THROUGH |
-| 13.5 | Go through every card of the level once and move on once more | The dialog `One pass is done` appears with the three numbers of the level | NOT WALKED THROUGH |
-| 13.6 | In that dialog press `ArrowRight`, drag, and press `1` | Nothing happens: the card does not change and no mark is written | NOT WALKED THROUGH |
-| 13.7 | In that dialog press `Esc` | The dialog closes and the zen mode stays; the pass starts again from the card on screen | NOT WALKED THROUGH |
-| 13.8 | In that dialog click `See the numbers` | The statistics view of the level opens | NOT WALKED THROUGH |
-| 13.9 | In that dialog click `Start again at the first not mastered` | The oldest card that is not mastered opens and the pass starts again | NOT WALKED THROUGH |
-| 13.10 | Move back and forth over the same two cards | The dialog does not appear | NOT WALKED THROUGH |
-| 13.11 | In the statistics view click `Clear the marks of this level`, then Cancel | The confirmation states how many marks go and that the cards stay; Cancel leaves the marks | NOT WALKED THROUGH |
-| 13.12 | The same, then `Clear the marks` | Every marked card of the level becomes unmarked, the cards stay, and the ring shows 0% with the neutral track | NOT WALKED THROUGH |
-| 13.13 | The same in a level whose folder below it has marked cards | The cards of the folder below keep their marks | NOT WALKED THROUGH |
-| 13.14 | `POST /rest/v1/rpc/api_clear_level_marks` with a folder id that does not exist | 404 with `NOT_FOUND` | NOT WALKED THROUGH |
-| 13.15 | The same call without applying `api_clear_level_marks` to the database first | The browser shows the sentence that asks for `api.sql` to be run | NOT WALKED THROUGH |
-| 13.16 | All of the above at 360px | No sideways scroll; every new button is at least 44px tall | NOT WALKED THROUGH |
+| 13.1 | Open the statistics of a level that has cards | The ring panel shows `Mastery share`, the completion rate with its numerator and denominator, the unmarked line, and `Review this level` | PASS. `Mastery share`, `Completion 100%`, `3 of 3 cards marked`, `0 cards unmarked` and `Review this level` are on the panel |
+| 13.2 | Click `Review this level` | The zen mode opens on the oldest card of the level | PASS. The address is `/zen/<folder>` without a card id, and the card is `Card 1 of 3: What is a requirement?`, the oldest of the level |
+| 13.3 | In a level with a card that is not mastered, click `Start at the first not mastered` | The zen mode opens on that card | PASS. `/zen/<folder>/33916663…`, `Card 1 of 2: What is integration?` |
+| 13.4 | Click `Start at the first unmarked` | The zen mode opens on the oldest unmarked card | PASS. `/zen/<folder>/932b0479…`, `Card 2 of 2: What is configuration?` |
+| 13.5 | Go through every card of the level once and move on once more | The dialog `One pass is done` appears with the three numbers of the level | PASS. `You have been through 2 cards in this level: 0 mastered, 1 not mastered, 1 unmarked.` |
+| 13.6 | In that dialog press `ArrowRight`, drag, and press `1` | Nothing happens: the card does not change and no mark is written | PASS. The card stays `2 / 2`, the address does not move, and the two rows of the database are unchanged. The background is inert, so the drag was sent to the card element itself; the same drag moves the card once the dialog is closed |
+| 13.7 | In that dialog press `Esc` | The dialog closes and the zen mode stays; the pass starts again from the card on screen | PASS after a fix. The first run left the zen mode as well and landed on the file view. The focus trap takes `Esc` in the capture phase, the browser runs the microtasks before the bubble phase, and the zen handler then read an empty overlay stack. `viewOwnsKey` keeps a press that an overlay took away from the view |
+| 13.8 | In that dialog click `See the numbers` | The statistics view of the level opens | PASS. `/stats/<folder>` |
+| 13.9 | In that dialog click `Start again at the first not mastered` | The oldest card that is not mastered opens and the pass starts again | PASS. The card changes from `2 / 2` to `1 / 2: What is integration?`, and the dialog comes back only after another whole pass |
+| 13.10 | Move back and forth over the same two cards | The dialog does not appear | PASS. Six moves between card 1 and card 2 of a level with three cards, and no dialog |
+| 13.11 | In the statistics view click `Clear the marks of this level`, then Cancel | The confirmation states how many marks go and that the cards stay; Cancel leaves the marks | PASS. `This clears 3 marks in this level. The cards stay.`, and the three marks are still in the database after Cancel |
+| 13.12 | The same, then `Clear the marks` | Every marked card of the level becomes unmarked, the cards stay, and the ring shows 0% with the neutral track | PASS. `Completion 0%`, `0 of 2 cards marked`, `2 cards unmarked`, the two cards are still in the level, the ring reads `0%` and its track is the neutral one |
+| 13.13 | The same in a level whose folder below it has marked cards | The cards of the folder below keep their marks | PASS. After clearing the root level the folder below still reads `1 of 2 cards marked` and `0 mastered, 1 not mastered` |
+| 13.14 | `POST /rest/v1/rpc/api_clear_level_marks` with a folder id that does not exist | 404 with `NOT_FOUND` | PASS. `404` with `{"code":"PT404","message":"NOT_FOUND: That folder does not exist."}` |
+| 13.15 | The same call without applying `api_clear_level_marks` to the database first | The browser shows the sentence that asks for `api.sql` to be run | NOT WALKED THROUGH. The function is applied to the live database, and dropping it to read the sentence would take the feature away from the deployment |
+| 13.16 | All of the above at 360px | No sideways scroll; every new button is at least 44px tall | PASS after a fix. No sideways scroll on the statistics view, the clear confirmation, the zen mode and the end-of-pass dialog. The five actions and the three buttons of the pass dialog are 44px; the two buttons of a confirmation were 40px and are 44px at 720px and below |
 
 Four defects were found and fixed in this pass: the root read race, the
 unsaved prompt that put the focus on Cancel when Save was available, the
 focus trap that rebuilt on every render, and the focus return that ran while
 the background was still inert.
+
+The walkthrough of 9 December 2026 found two more. The `Esc` of the end-of-pass
+dialog also left the zen mode, because the overlay had already closed when the
+zen handler read the stack; `viewOwnsKey` in
+`source/client/src/overlayStack.js` now keeps such a press away from the view,
+and check `O.2` holds it. The two buttons of a confirmation were 40px tall at
+360px, under the 44px that the design system asks of every control at 720px and
+below; `views.css` now gives them `--rl-tap-min` there, which the delete
+confirmation shares.

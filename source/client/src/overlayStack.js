@@ -27,6 +27,15 @@ export function isOverlayOpen() {
     return stack.length > 0
 }
 
+// Does a view still own this key press? The focus trap takes Escape in the
+// capture phase and marks it with preventDefault. The browser runs the
+// microtasks before the bubble phase, so React can already have closed the
+// overlay and emptied the stack by the time a view handler on window reads
+// it. A press that an overlay took never belongs to the view.
+export function viewOwnsKey(event) {
+    return !event?.defaultPrevented && !isOverlayOpen()
+}
+
 export function topOverlayId() {
     return stack.length ? stack[stack.length - 1].id : null
 }
