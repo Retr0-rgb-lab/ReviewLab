@@ -159,8 +159,10 @@ function FileRoute(props) {
             folderId={folderId}
             itemId={itemId}
             theme={props.theme}
+            accountEmail={props.accountEmail}
             onOpenSearch={props.onOpenSearch}
             onRequestDelete={props.onRequestDelete}
+            onSignOut={props.onSignOut}
             onToggleTheme={props.onToggleTheme}
         />
     )
@@ -187,15 +189,16 @@ function StatsRoute(props) {
         <StatsView
             folderId={folderId}
             theme={props.theme}
+            accountEmail={props.accountEmail}
             onOpenSearch={props.onOpenSearch}
+            onSignOut={props.onSignOut}
             onToggleTheme={props.onToggleTheme}
         />
     )
 }
 
-function ReviewLab({ session }) {
+function ReviewLab({ session, theme, onToggleTheme }) {
     const navigate = useNavigate()
-    const [theme, setTheme] = useState(readStoredTheme)
     const [error, setError] = useState('')
     const tree = useTree()
     const rootSnap = useSyncExternalStore(subscribe, getRoot, getRoot)
@@ -209,10 +212,6 @@ function ReviewLab({ session }) {
     // The folder of the current address, whatever view is on the screen.
     const location = useLocation()
     const currentFolderId = parseFolderId(location.pathname)
-
-    useEffect(() => {
-        storeTheme(theme)
-    }, [theme])
 
     useEffect(() => {
         setReporter(setError)
@@ -248,9 +247,11 @@ function ReviewLab({ session }) {
         setError('')
     }, [])
 
-    // The theme switch of the top bar of the three views.
-    const toggleTheme = useCallback(() => {
-        setTheme((current) => (current === 'Dark' ? 'White' : 'Dark'))
+    const handleSignOut = useCallback(async () => {
+        const result = await signOut()
+        if (result.error) {
+            setError(result.error.message)
+        }
     }, [])
 
     // The shortcut and the escape key belong to the whole application. While
@@ -378,9 +379,11 @@ function ReviewLab({ session }) {
 
     const shared = {
         theme,
+        accountEmail: session.user?.email || '',
         onOpenSearch: openSearch,
         onRequestDelete: requestDelete,
-        onToggleTheme: toggleTheme,
+        onSignOut: handleSignOut,
+        onToggleTheme,
     }
 
     const searchPalette = (
@@ -454,32 +457,25 @@ function ReviewLab({ session }) {
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </AppShell>
-            <div className="app-account">
-                <span className="app-account__email">{session.user.email}</span>
-                <button
-                    type="button"
-                    className="app-account__sign-out"
-                    onClick={async () => {
-                        const result = await signOut()
-                        if (result.error) {
-                            setError(result.error.message)
-                        }
-                    }}
-                >
-                    Sign out
-                </button>
-            </div>
             {deleteDialog}
         </div>
     )
 }
 
 export default function App() {
-    const [theme] = useState(readStoredTheme)
+    const [theme, setTheme] = useState(readStoredTheme)
     // undefined while the stored session is being read, then the session or
     // null. The workspace is only shown with a session: the database refuses
     // anonymous calls, and each account sees only its own tree.
     const [session, setSession] = useState(undefined)
+
+    useEffect(() => {
+        storeTheme(theme)
+    }, [theme])
+
+    const toggleTheme = useCallback(() => {
+        setTheme((current) => (current === 'Dark' ? 'White' : 'Dark'))
+    }, [])
 
     useEffect(() => {
         let cancelled = false
@@ -493,9 +489,12 @@ export default function App() {
                 const currentId = current && current.user ? current.user.id : null
                 const nextId = next && next.user ? next.user.id : null
                 if (current !== undefined && currentId !== nextId) {
-                    // A different account, or none: forget the cached tree so
-                    // it can never be shown to the next account.
+                    // A different account, or none: forget the cached tree and
+                    // reset the URL to / so the next account opens on its own root.
                     resetDataStore()
+                    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+                        window.history.replaceState(null, '', '/')
+                    }
                 }
                 return next
             })
@@ -522,13 +521,13 @@ export default function App() {
     if (!session) {
         return (
             <div className={`app-root app-root--${theme === 'Dark' ? 'dark' : 'white'}`} data-theme={theme}>
-                <AuthView />
+                <AuthView theme={theme} onToggleTheme={toggleTheme} />
             </div>
         )
     }
     return (
         <BrowserRouter>
-            <ReviewLab session={session} />
+            <ReviewLab key={session.user.id} session={session} theme={theme} onToggleTheme={toggleTheme} />
         </BrowserRouter>
     )
 }

@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { authInputProblem, register, signIn } from '../auth.js'
 import './AuthView.css'
 
-export default function AuthView() {
+export default function AuthView({ theme = 'White', onToggleTheme = null }) {
     const [mode, setMode] = useState('sign-in')
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
@@ -19,6 +19,7 @@ export default function AuthView() {
     const [busy, setBusy] = useState(false)
 
     const isRegister = mode === 'register'
+    const isDark = theme === 'Dark'
 
     function switchMode(next) {
         setMode(next)
@@ -54,7 +55,23 @@ export default function AuthView() {
     return (
         <main className="auth-view">
             <section className="auth-card" aria-labelledby="auth-title">
-                <h1 className="auth-card__title" id="auth-title">ReviewLab</h1>
+                <div className="auth-card__header">
+                    <h1 className="auth-card__title" id="auth-title">ReviewLab</h1>
+                    {onToggleTheme ? (
+                        <button
+                            type="button"
+                            className="auth-card__theme"
+                            role="switch"
+                            aria-checked={isDark}
+                            aria-label="Dark theme"
+                            title={isDark ? 'Use White theme' : 'Use Dark theme'}
+                            data-dark={isDark ? 'true' : 'false'}
+                            onClick={() => onToggleTheme()}
+                        >
+                            <span className="auth-card__theme-knob" aria-hidden="true" />
+                        </button>
+                    ) : null}
+                </div>
                 <p className="auth-card__text">
                     {isRegister
                         ? 'Create an account. Your folders and cards are yours alone — no other account can see them.'

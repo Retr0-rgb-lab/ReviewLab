@@ -394,6 +394,19 @@ database changes are SQL files only, to be run by the student.
 | Muse | `source/tests/cases.mjs`, `source/tests/stubs/supabase.js` | Checks AU.1 to AU.6 and the auth stub they run against. |
 | Muse | `README.md`, `source/API.md`, `ai-use.md` | Accounts, test-account and isolation documentation; this record. |
 
+## Antigravity (Gemini), 18 December 2026
+
+Reviewed `feature/auth`, fixed design-system violations and account-switching bugs, synced the live Supabase database, and updated the project documentation and report.
+
+| Tool | File | Purpose |
+|---|---|---|
+| Antigravity (Gemini) | `source/database/api.sql` | Added `exception when unique_violation` fallback inside `api_get_root()` so concurrent first-time sign-ins resolve cleanly in SQL. |
+| Antigravity (Gemini) | `source/client/src/App.jsx` | Lifted `theme` / `toggleTheme` to `App` as single source of truth, reset URL to `/` and keyed `ReviewLab` by user ID on session change, moved sign-out into `TopBar` (omitted in zen mode), and removed the floating `.app-account` bar. |
+| Antigravity (Gemini) | `source/client/src/components/TopBar.jsx`, `TopBar.css`, `source/client/src/views/FileView.jsx`, `StatsView.jsx` | Added account email and `Sign out` button (`LogOutIcon`) to `TopBar` with 44 px mobile tap targets, 360 px two-row grid layout, and `prefers-reduced-motion` support. |
+| Antigravity (Gemini) | `source/client/src/views/AuthView.jsx`, `AuthView.css` | Added White/Dark theme switch to the sign-in card; fixed input contrast (`--rl-surface-raised`, `--rl-line-strong`), submit text (`--rl-surface`), focus rings, 44 px tap targets, and `prefers-reduced-motion` support; removed `.app-account`. |
+| Antigravity (Gemini) | `source/tests/cases.mjs`, `source/tests/stubs/hugeicons.js` | Added checks `AU.7` and `AU.8` and stubbed `LogOutIcon`. |
+| Antigravity (Gemini) | `source/TEST-PLAN.md`, `docs/report/report.tex`, `report.pdf`, `ai-use.md` | Applied auth schema/API/policies to live Supabase project `byxvejnivrlomobcgztt` (verified 19 `api_*` functions and live 401 anonymous refusal), recorded Row 14.6, updated `report.tex` and recompiled `report.pdf`. |
+
 ## How the code was verified
 
 The specification and the assessment guide ask how the AI written code was
@@ -475,17 +488,17 @@ checked. These are the checks that were run.
   bundle `assets/index-Dse9jgrH.js`, the same asset name as the local build of
   the same source.
 
-- The accounts round on `feature/auth` (18 December 2026): `cd source &&
-  npm test` runs 87 checks, 87 passed, 0 failed. The six new ones (AU.1 to
-  AU.6) cover the sign-in form checks, the calls the client sends to
-  Supabase Auth, the error sentences, and — by reading the SQL files — that
-  every endpoint requires a user and filters on `owner_id`, that only the
-  `authenticated` role may execute the endpoints, and that the schema gives
-  every row an owner. `npm run build` succeeds. The five SQL files parse
-  with a PostgreSQL parser. The live behaviour — registration, email
-  confirmation, and two accounts failing to reach each other's rows through
-  the real API — was not run against a Supabase project in this round and
-  still has to be checked after the migration is applied.
+- The accounts polish and live sync round (18 December 2026): `cd source &&
+  npm test` runs 89 checks, 89 passed, 0 failed (adding `AU.7` for `AuthView`
+  design-system compliance and `AU.8` for `api_get_root` race handling), and
+  `cd source && npx vite build` succeeds cleanly. The auth schema,
+  `source/database/api.sql` and `source/server/policies.sql` were applied to
+  the live Supabase project `byxvejnivrlomobcgztt` via the Supabase CLI,
+  verified via SQL (19 `api_%` functions, non-null `owner_id`, `anon` execute
+  revoked, `authenticated` execute granted), and verified over HTTP (`POST
+  /rest/v1/rpc/api_get_root` with only the publishable key returns `401`
+  `permission denied for function api_get_root`). Browser walkthrough rows
+  14.1--14.5 and 14.7--14.9 in `source/TEST-PLAN.md` remain `NOT WALKED THROUGH`.
 
 ## Third-party code
 

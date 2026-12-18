@@ -280,7 +280,8 @@ $$;
 -- folder, three cards in the three mastery states) and returns its root.
 -- Every later call finds the root and returns it. The unique index
 -- folders_one_root_per_owner keeps two racing first calls from building two
--- trees: the loser gets a unique violation, which the client retries once.
+-- trees: if unique_violation is raised, this function re-selects the winner's
+-- root folder directly in SQL.
 create or replace function api_get_root()
 returns jsonb
 language plpgsql
@@ -302,23 +303,32 @@ begin
     limit 1;
 
     if not found then
-        insert into folders (name, owner_id)
-        values ('Software Engineering', v_owner)
-        returning * into v_row;
+        begin
+            insert into folders (name, owner_id)
+            values ('Software Engineering', v_owner)
+            returning * into v_row;
 
-        insert into folders (name, parent_id, owner_id)
-        values ('Integration', v_row.id, v_owner)
-        returning * into v_topic;
+            insert into folders (name, parent_id, owner_id)
+            values ('Integration', v_row.id, v_owner)
+            returning * into v_topic;
 
-        insert into cards (title, body, folder_id, mastery, owner_id)
-        values
-            ('What is a requirement?',
-             'A condition or capability needed by the user.',
-             v_row.id, 'mastered', v_owner),
-            ('What is integration?',
-             'Assembling components into one system.',
-             v_topic.id, 'unmastered', v_owner),
-            ('What is configuration?', '', v_topic.id, 'unmarked', v_owner);
+            insert into cards (title, body, folder_id, mastery, owner_id)
+            values
+                ('What is a requirement?',
+                 'A condition or capability needed by the user.',
+                 v_row.id, 'mastered', v_owner),
+                ('What is integration?',
+                 'Assembling components into one system.',
+                 v_topic.id, 'unmastered', v_owner),
+                ('What is configuration?', '', v_topic.id, 'unmarked', v_owner);
+        exception when unique_violation then
+            select f.* into v_row
+            from folders f
+            where f.owner_id = v_owner
+              and f.parent_id is null
+            order by f.created_at asc, f.ord asc
+            limit 1;
+        end;
     end if;
 
     return jsonb_build_object(

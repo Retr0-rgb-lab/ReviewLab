@@ -34,8 +34,10 @@ export default function FileView({
     folderId,
     itemId = null,
     theme = 'White',
+    accountEmail = '',
     onOpenSearch = null,
     onRequestDelete = null,
+    onSignOut = null,
     onToggleTheme = null,
 }) {
     const navigate = useNavigate()
@@ -447,6 +449,8 @@ export default function FileView({
                 onToggleTree={() => { loadTree(); panel.toggleTree() }}
                 onOpenFolder={openLevel}
                 onOpenSearch={onOpenSearch}
+                accountEmail={accountEmail}
+                onSignOut={onSignOut}
                 theme={theme}
                 onToggleTheme={onToggleTheme}
                 extra={favoritesOnly ? (

@@ -100,7 +100,9 @@ function useMaxWidth(px) {
 export default function StatsView({
     folderId = null,
     theme = 'White',
+    accountEmail = '',
     onOpenSearch = null,
+    onSignOut = null,
     onToggleTheme = null,
 }) {
     const navigate = useNavigate()
@@ -220,6 +222,8 @@ export default function StatsView({
                 onToggleTree={() => { loadTree(); panel.toggleTree() }}
                 onOpenFolder={(id) => navigate(folderPath(id))}
                 onOpenSearch={onOpenSearch}
+                accountEmail={accountEmail}
+                onSignOut={onSignOut}
                 theme={theme}
                 onToggleTheme={toggleTheme}
                 divided

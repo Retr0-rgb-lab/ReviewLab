@@ -13,6 +13,7 @@ export const Delete02Icon = null
 export const Edit02Icon = null
 export const Folder01Icon = null
 export const FullscreenIcon = null
+export const LogOutIcon = null
 export const Note01Icon = null
 export const Search01Icon = null
 export const StarIcon = null

@@ -976,3 +976,19 @@ check('AU.6', 'the schema gives every row an owner and one root per owner', () =
     assert.equal(schema.match(/owner_id uuid not null references auth\.users/g).length, 2)
     assert.match(schema, /folders_one_root_per_owner/)
 })
+
+check('AU.7', 'auth view styles follow the warm-paper design system without floating account overlays', () => {
+    const css = readFileSync(resolve(__SOURCE_DIR__, 'client/src/views/AuthView.css'), 'utf8')
+    const inputRule = css.slice(css.indexOf('.auth-form__input {'), css.indexOf('}', css.indexOf('.auth-form__input {')) + 1)
+    assert.match(inputRule, /--rl-line-strong/)
+    assert.match(inputRule, /--rl-surface-raised/)
+    assert.match(css, /prefers-reduced-motion:\s*reduce/)
+    assert.doesNotMatch(css, /\.app-account\b/)
+})
+
+check('AU.8', 'api_get_root handles unique_violation races directly in SQL', () => {
+    const api = readFileSync(resolve(__SOURCE_DIR__, 'database', 'api.sql'), 'utf8')
+    const start = api.indexOf('create or replace function api_get_root(')
+    const body = api.slice(start, api.indexOf('\n$$;', start))
+    assert.match(body, /exception when unique_violation then/)
+})

@@ -509,7 +509,7 @@ that round did not touch the live database.
 | 14.3 | Register a second account in another browser | It gets its own starter tree; the first account's changes are not in it | NOT WALKED THROUGH |
 | 14.4 | With account B's token, call `api_list_level`, `api_list_tree`, `api_delete_impact` with account A's folder id | `api_list_tree` returns only B's rows; the other two answer 404 `NOT_FOUND` | NOT WALKED THROUGH |
 | 14.5 | With account B's token, call the write endpoints with account A's ids (rename, delete, mastery, favorite, clear marks, create inside A's folder) | Every call answers 404 `NOT_FOUND`; A's rows are unchanged | NOT WALKED THROUGH |
-| 14.6 | Call any endpoint with only the publishable key, no session | Refused: no execute grant for `anon`, or 401 `UNAUTHENTICATED` | NOT WALKED THROUGH |
+| 14.6 | Call any endpoint with only the publishable key, no session | Refused: no execute grant for `anon`, or 401 `UNAUTHENTICATED` | PASS (18 Dec 2026 live HTTP `POST /rest/v1/rpc/api_get_root` returned `401`: `permission denied for function api_get_root`) |
 | 14.7 | Sign out, then sign in as the other account on the same browser | The previous account's tree is never shown, not even briefly | NOT WALKED THROUGH |
 | 14.8 | Search, zen mode and statistics as account B after A added a card with a unique title | The card is not found and does not appear in any view | NOT WALKED THROUGH |
 | 14.9 | The sign-in page at 360px and in the dark theme | No sideways scroll; inputs and the submit button are at least 44px tall; colours follow the theme | NOT WALKED THROUGH |

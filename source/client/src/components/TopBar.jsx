@@ -1,6 +1,6 @@
 // Shared top bar for the ordinary view and the statistics view.
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Edit02Icon, Search01Icon, SidebarLeftIcon } from '@hugeicons/core-free-icons'
+import { Edit02Icon, LogOutIcon, Search01Icon, SidebarLeftIcon } from '@hugeicons/core-free-icons'
 import './TopBar.css'
 
 export default function TopBar({
@@ -18,6 +18,8 @@ export default function TopBar({
     onToggleTree = null,
     onOpenFolder = null,
     onOpenSearch = null,
+    accountEmail = '',
+    onSignOut = null,
     theme = 'White',
     onToggleTheme = null,
     divided = false,
@@ -130,6 +132,25 @@ export default function TopBar({
                 >
                     <span className="top-bar__theme-knob" aria-hidden="true" />
                 </button>
+                {onSignOut ? (
+                    <div className="top-bar__account">
+                        {accountEmail ? (
+                            <span className="top-bar__account-email" title={accountEmail}>
+                                {accountEmail}
+                            </span>
+                        ) : null}
+                        <button
+                            type="button"
+                            className="top-bar__sign-out"
+                            aria-label="Sign out"
+                            title={accountEmail ? `Sign out (${accountEmail})` : 'Sign out'}
+                            onClick={() => onSignOut()}
+                        >
+                            <HugeiconsIcon icon={LogOutIcon} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                            <span className="top-bar__sign-out-label">Sign out</span>
+                        </button>
+                    </div>
+                ) : null}
             </div>
 
             {extra}

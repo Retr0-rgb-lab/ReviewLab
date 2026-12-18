@@ -1,16 +1,13 @@
 /* The sign-in page: one warm-paper card, centred, usable from 360px.
    Everything reuses the existing design tokens on .app-root (views.css):
-   canvas/surface/ink/accent colours, Newsreader + Plus Jakarta Sans,
-   radius and shadow scales, the 44px tap minimum. The input follows
-   .file-view__prompt-input and the submit button follows
-   .file-view__button--primary, so the page reads as part of the same app
-   in both themes. No new UI library. */
+   canvas/surface/surface-raised/ink/accent colours, Newsreader + Plus Jakarta Sans,
+   radius and shadow scales, the 44px tap minimum, and reduced-motion rules. */
 
 .auth-view {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 100vh;
+    min-height: 100dvh;
     padding: 24px 16px;
     box-sizing: border-box;
 }
@@ -22,14 +19,70 @@
     border-radius: var(--rl-radius-xl);
     background: var(--rl-surface);
     box-shadow: var(--rl-shadow-card);
+    box-sizing: border-box;
+}
+
+.auth-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 8px;
 }
 
 .auth-card__title {
-    margin: 0 0 8px;
+    margin: 0;
     font-family: var(--rl-font-serif);
     font-size: 2rem;
     font-weight: 600;
     color: var(--rl-ink);
+}
+
+.auth-card__theme {
+    position: relative;
+    flex: none;
+    width: 58px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--rl-line-strong);
+    border-radius: var(--rl-radius-pill);
+    background: var(--rl-surface-raised);
+    cursor: pointer;
+    transition:
+        transform var(--rl-dur-fast) var(--rl-ease-standard),
+        background-color var(--rl-dur-mid) var(--rl-ease-standard);
+}
+
+.auth-card__theme:hover,
+.auth-card__theme:focus-visible {
+    background: var(--rl-surface);
+}
+
+.auth-card__theme:focus-visible {
+    outline: 2px solid var(--rl-accent);
+    outline-offset: 3px;
+}
+
+.auth-card__theme:active {
+    transform: scale(0.96);
+}
+
+.auth-card__theme-knob {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--rl-ink);
+    transition: transform var(--rl-dur-mid) var(--rl-ease-standard);
+}
+
+.auth-card__theme[data-dark='true'] .auth-card__theme-knob {
+    background: var(--rl-accent);
+    transform: translateX(18px);
 }
 
 .auth-card__text {
@@ -54,17 +107,24 @@
     min-height: var(--rl-tap-min);
     margin-bottom: 8px;
     padding: 10px 12px;
-    border: 1px solid var(--rl-line);
+    border: 1px solid var(--rl-line-strong);
     border-radius: var(--rl-radius-sm);
-    background: var(--rl-surface);
+    background: var(--rl-surface-raised);
     color: var(--rl-ink);
     font: inherit;
     box-sizing: border-box;
     width: 100%;
+    transition:
+        border-color var(--rl-dur-fast) var(--rl-ease-standard),
+        background-color var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
-.auth-form__input:focus {
-    outline: none;
+.auth-form__input:focus,
+.auth-form__input:focus-visible {
+    outline: 2px solid var(--rl-accent);
+    outline-offset: 2px;
+    border-color: var(--rl-accent);
+    background: var(--rl-surface);
     box-shadow: var(--rl-focus-ring);
 }
 
@@ -92,16 +152,23 @@
     border: 1px solid var(--rl-primary);
     border-radius: var(--rl-radius-md);
     background: var(--rl-primary);
-    color: var(--rl-canvas);
+    color: var(--rl-surface);
     box-shadow: var(--rl-shadow-popover);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
-    transition: transform var(--rl-dur-fast) var(--rl-ease-standard), background-color var(--rl-dur-fast) var(--rl-ease-standard);
+    transition:
+        transform var(--rl-dur-fast) var(--rl-ease-standard),
+        opacity var(--rl-dur-fast) var(--rl-ease-standard);
 }
 
 .auth-form__submit:hover:not(:disabled) {
     opacity: 0.92;
+}
+
+.auth-form__submit:focus-visible {
+    outline: 2px solid var(--rl-accent);
+    outline-offset: 3px;
 }
 
 .auth-form__submit:active {
@@ -120,51 +187,46 @@
 }
 
 .auth-card__switch-button {
+    min-height: var(--rl-tap-min);
     border: none;
+    border-radius: var(--rl-radius-sm);
     background: none;
-    padding: 4px;
+    padding: 8px 10px;
     color: var(--rl-accent);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
 }
 
-/* The account bar above the workspace: who is signed in, and the way out. */
-.app-account {
-    position: fixed;
-    right: 12px;
-    bottom: 12px;
-    z-index: var(--rl-z-popover);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    max-width: calc(100% - 24px);
-    padding: 6px 6px 6px 14px;
-    border: 1px solid var(--rl-line);
-    border-radius: var(--rl-radius-pill);
-    background: var(--rl-surface);
-    box-shadow: var(--rl-shadow-popover);
-    color: var(--rl-ink-muted);
-    font-size: 0.85rem;
+.auth-card__switch-button:focus-visible {
+    outline: 2px solid var(--rl-accent);
+    outline-offset: 2px;
 }
 
-.app-account__email {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+@media (max-width: 720px) {
+    .auth-card {
+        padding: 24px 18px;
+    }
+
+    .auth-card__theme {
+        min-height: var(--rl-tap-min);
+    }
+
+    .auth-card__theme-knob {
+        top: 9px;
+    }
 }
 
-.app-account__sign-out {
-    min-height: 36px;
-    border: 1px solid var(--rl-line-strong);
-    border-radius: var(--rl-radius-pill);
-    background: transparent;
-    color: var(--rl-ink);
-    padding: 4px 14px;
-    font: inherit;
-    cursor: pointer;
-}
+@media (prefers-reduced-motion: reduce) {
+    .auth-card__theme,
+    .auth-card__theme-knob,
+    .auth-form__input,
+    .auth-form__submit {
+        transition: none;
+    }
 
-.app-account__sign-out:active {
-    transform: scale(0.96);
+    .auth-card__theme:active,
+    .auth-form__submit:active {
+        transform: none;
+    }
 }
