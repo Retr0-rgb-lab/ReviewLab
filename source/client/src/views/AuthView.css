@@ -1,0 +1,170 @@
+/* The sign-in page: one warm-paper card, centred, usable from 360px.
+   Everything reuses the existing design tokens on .app-root (views.css):
+   canvas/surface/ink/accent colours, Newsreader + Plus Jakarta Sans,
+   radius and shadow scales, the 44px tap minimum. The input follows
+   .file-view__prompt-input and the submit button follows
+   .file-view__button--primary, so the page reads as part of the same app
+   in both themes. No new UI library. */
+
+.auth-view {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px 16px;
+    box-sizing: border-box;
+}
+
+.auth-card {
+    width: min(400px, 100%);
+    padding: 32px 28px;
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-xl);
+    background: var(--rl-surface);
+    box-shadow: var(--rl-shadow-card);
+}
+
+.auth-card__title {
+    margin: 0 0 8px;
+    font-family: var(--rl-font-serif);
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--rl-ink);
+}
+
+.auth-card__text {
+    margin: 0 0 24px;
+    color: var(--rl-ink-muted);
+    line-height: 1.5;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.auth-form__label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--rl-ink);
+}
+
+.auth-form__input {
+    min-height: var(--rl-tap-min);
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-sm);
+    background: var(--rl-surface);
+    color: var(--rl-ink);
+    font: inherit;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.auth-form__input:focus {
+    outline: none;
+    box-shadow: var(--rl-focus-ring);
+}
+
+.auth-form__problem {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--rl-danger);
+    border-radius: var(--rl-radius-md);
+    background: var(--rl-danger-soft);
+    color: var(--rl-danger);
+}
+
+.auth-form__notice {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--rl-success);
+    border-radius: var(--rl-radius-md);
+    background: var(--rl-success-soft);
+    color: var(--rl-success);
+}
+
+.auth-form__submit {
+    min-height: var(--rl-tap-min);
+    margin-top: 8px;
+    border: 1px solid var(--rl-primary);
+    border-radius: var(--rl-radius-md);
+    background: var(--rl-primary);
+    color: var(--rl-canvas);
+    box-shadow: var(--rl-shadow-popover);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform var(--rl-dur-fast) var(--rl-ease-standard), background-color var(--rl-dur-fast) var(--rl-ease-standard);
+}
+
+.auth-form__submit:hover:not(:disabled) {
+    opacity: 0.92;
+}
+
+.auth-form__submit:active {
+    transform: scale(0.97);
+}
+
+.auth-form__submit:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.auth-card__switch {
+    margin: 20px 0 0;
+    color: var(--rl-ink-muted);
+    text-align: center;
+}
+
+.auth-card__switch-button {
+    border: none;
+    background: none;
+    padding: 4px;
+    color: var(--rl-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* The account bar above the workspace: who is signed in, and the way out. */
+.app-account {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: var(--rl-z-popover);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100% - 24px);
+    padding: 6px 6px 6px 14px;
+    border: 1px solid var(--rl-line);
+    border-radius: var(--rl-radius-pill);
+    background: var(--rl-surface);
+    box-shadow: var(--rl-shadow-popover);
+    color: var(--rl-ink-muted);
+    font-size: 0.85rem;
+}
+
+.app-account__email {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-account__sign-out {
+    min-height: 36px;
+    border: 1px solid var(--rl-line-strong);
+    border-radius: var(--rl-radius-pill);
+    background: transparent;
+    color: var(--rl-ink);
+    padding: 4px 14px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.app-account__sign-out:active {
+    transform: scale(0.96);
+}

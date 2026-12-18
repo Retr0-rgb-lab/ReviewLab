@@ -1,11 +1,10 @@
 -- ReviewLab access rules.
 --
--- The model: the product has no login by design. The deployment is one shared
--- tree and the report lists that as a known limitation. What the database
--- does give is that no client can write a row that breaks the rules, because
--- the browser is not allowed to touch the tables at all and every read and
--- every write goes through the validating functions in
--- source/database/api.sql.
+-- The model: accounts come from Supabase Auth. The browser signs in, sends
+-- its token with every call, and each function in source/database/api.sql
+-- filters on the caller's owner_id, so an account only ever reaches its own
+-- tree. The browser is still not allowed to touch the tables at all: the
+-- validating functions are the only door, and they refuse anonymous callers.
 --
 -- Apply this file after source/database/api.sql, because the grants below
 -- refer to the functions that api.sql creates.
@@ -37,7 +36,8 @@ begin
 end;
 $$;
 
--- The anon role gets no access to the tables themselves. Row level security
+-- Neither the anon role nor the authenticated role gets access to the
+-- tables themselves. Row level security
 -- is enabled on both tables in source/database/schema.sql, so with the grant
 -- gone there is nothing left to select from or write to.
 --
@@ -67,33 +67,60 @@ $$;
 
 -- The functions live in the public schema and PostgREST exposes that schema.
 grant usage on schema public to anon;
+grant usage on schema public to authenticated;
+
+-- Only a signed-in caller may run the endpoints. The default execute grant
+-- to public is revoked first, then execute goes to authenticated alone, so
+-- an anonymous request is refused before any function body runs. Inside the
+-- functions, api_require_user checks the token again and every query filters
+-- on owner_id.
+revoke execute on function api_get_root() from public, anon;
+revoke execute on function api_list_level(uuid) from public, anon;
+revoke execute on function api_list_tree() from public, anon;
+revoke execute on function api_delete_impact(uuid) from public, anon;
+revoke execute on function api_create_folder(uuid, text) from public, anon;
+revoke execute on function api_rename_folder(uuid, text) from public, anon;
+revoke execute on function api_delete_folder(uuid) from public, anon;
+revoke execute on function api_create_card(uuid) from public, anon;
+revoke execute on function api_rename_card(uuid, text) from public, anon;
+revoke execute on function api_update_card_body(uuid, text) from public, anon;
+revoke execute on function api_set_mastery(uuid, text) from public, anon;
+revoke execute on function api_clear_level_marks(uuid) from public, anon;
+revoke execute on function api_set_favorite(uuid, boolean) from public, anon;
+revoke execute on function api_delete_card(uuid) from public, anon;
 
 -- Read endpoints.
-grant execute on function api_get_root() to anon;
-grant execute on function api_list_level(uuid) to anon;
-grant execute on function api_list_tree() to anon;
-grant execute on function api_delete_impact(uuid) to anon;
+grant execute on function api_get_root() to authenticated;
+grant execute on function api_list_level(uuid) to authenticated;
+grant execute on function api_list_tree() to authenticated;
+grant execute on function api_delete_impact(uuid) to authenticated;
 
 -- Write endpoints.
-grant execute on function api_create_folder(uuid, text) to anon;
-grant execute on function api_rename_folder(uuid, text) to anon;
-grant execute on function api_delete_folder(uuid) to anon;
-grant execute on function api_create_card(uuid) to anon;
-grant execute on function api_rename_card(uuid, text) to anon;
-grant execute on function api_update_card_body(uuid, text) to anon;
-grant execute on function api_set_mastery(uuid, text) to anon;
-grant execute on function api_clear_level_marks(uuid) to anon;
-grant execute on function api_set_favorite(uuid, boolean) to anon;
-grant execute on function api_delete_card(uuid) to anon;
+grant execute on function api_create_folder(uuid, text) to authenticated;
+grant execute on function api_rename_folder(uuid, text) to authenticated;
+grant execute on function api_delete_folder(uuid) to authenticated;
+grant execute on function api_create_card(uuid) to authenticated;
+grant execute on function api_rename_card(uuid, text) to authenticated;
+grant execute on function api_update_card_body(uuid, text) to authenticated;
+grant execute on function api_set_mastery(uuid, text) to authenticated;
+grant execute on function api_clear_level_marks(uuid) to authenticated;
+grant execute on function api_set_favorite(uuid, boolean) to authenticated;
+grant execute on function api_delete_card(uuid) to authenticated;
 
 -- Validation helpers. They only check a value and return the trimmed one.
-grant execute on function api_check_text(text, text) to anon;
-grant execute on function api_check_body(text) to anon;
-grant execute on function api_check_mastery(text) to anon;
+revoke execute on function api_check_text(text, text) from public, anon;
+revoke execute on function api_check_body(text) from public, anon;
+revoke execute on function api_check_mastery(text) from public, anon;
+grant execute on function api_check_text(text, text) to authenticated;
+grant execute on function api_check_body(text) to authenticated;
+grant execute on function api_check_mastery(text) to authenticated;
 
--- api_fail only raises exceptions, it is not part of the contract, so it is
--- not given to anon. It stays reachable from the functions above, which run
+-- api_fail and api_require_user are internal helpers: they are not granted to
+-- any client role. They stay reachable from the endpoints above, which run
 -- as their owner.
 revoke execute on function api_fail(integer, text, text) from anon;
 revoke execute on function api_fail(integer, text, text) from authenticated;
 revoke execute on function api_fail(integer, text, text) from public;
+revoke execute on function api_require_user() from anon;
+revoke execute on function api_require_user() from authenticated;
+revoke execute on function api_require_user() from public;

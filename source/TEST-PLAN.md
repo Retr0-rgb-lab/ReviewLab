@@ -495,3 +495,21 @@ and check `O.2` holds it. The two buttons of a confirmation were 40px tall at
 360px, under the 44px that the design system asks of every control at 720px and
 below; `views.css` now gives them `--rl-tap-min` there, which the delete
 confirmation shares.
+
+## 14. Accounts and workspace isolation (branch `feature/auth`, 18 December 2026)
+
+These rows need the migration applied to a Supabase project and two test
+accounts. They were not walked through in the round that wrote them, because
+that round did not touch the live database.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 14.1 | Open the application signed out | The sign-in page is the whole application; no tree is shown | NOT WALKED THROUGH |
+| 14.2 | Register a new account and sign in | The starter tree appears: `Software Engineering`, `Integration`, three cards in the three states | NOT WALKED THROUGH |
+| 14.3 | Register a second account in another browser | It gets its own starter tree; the first account's changes are not in it | NOT WALKED THROUGH |
+| 14.4 | With account B's token, call `api_list_level`, `api_list_tree`, `api_delete_impact` with account A's folder id | `api_list_tree` returns only B's rows; the other two answer 404 `NOT_FOUND` | NOT WALKED THROUGH |
+| 14.5 | With account B's token, call the write endpoints with account A's ids (rename, delete, mastery, favorite, clear marks, create inside A's folder) | Every call answers 404 `NOT_FOUND`; A's rows are unchanged | NOT WALKED THROUGH |
+| 14.6 | Call any endpoint with only the publishable key, no session | Refused: no execute grant for `anon`, or 401 `UNAUTHENTICATED` | NOT WALKED THROUGH |
+| 14.7 | Sign out, then sign in as the other account on the same browser | The previous account's tree is never shown, not even briefly | NOT WALKED THROUGH |
+| 14.8 | Search, zen mode and statistics as account B after A added a card with a unique title | The card is not found and does not appear in any view | NOT WALKED THROUGH |
+| 14.9 | The sign-in page at 360px and in the dark theme | No sideways scroll; inputs and the submit button are at least 44px tall; colours follow the theme | NOT WALKED THROUGH |

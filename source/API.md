@@ -1,6 +1,6 @@
 # ReviewLab API
 
-Status: 2026-11-20. This document is the contract between the browser client and
+Status: 2026-12-18 (accounts and per-user isolation). This document is the contract between the browser client and
 the database. The client may not talk to the tables directly; every read and every
 write goes through one of the functions listed here.
 
@@ -16,7 +16,7 @@ Supabase exposes every Postgres function in the `public` schema over PostgREST.
 |---|---|
 | Method | `POST` |
 | URL | `https://<project-ref>.supabase.co/rest/v1/rpc/<function_name>` |
-| Headers | `apikey: <publishable key>`, `Content-Type: application/json` |
+| Headers | `apikey: <publishable key>`, `Authorization: Bearer <session token>`, `Content-Type: application/json` |
 | Body | JSON object, keys are the named arguments of the function |
 | Response | `200` with a JSON body on success |
 
@@ -45,6 +45,7 @@ the code can be tested.
 
 | SQLSTATE | HTTP | Meaning |
 |---|---|---|
+| `PT401` | 401 | No signed-in account; the caller is anonymous |
 | `PT400` | 400 | Validation failed, or the operation is not allowed by the rules |
 | `PT403` | 403 | The operation is forbidden for this target (for example the root folder) |
 | `PT404` | 404 | The target row does not exist |
@@ -67,6 +68,7 @@ Error codes returned in the message prefix:
 | `INVALID_FAVORITE` | The favorite flag is not `true` or `false` |
 | `ROOT_DELETE_FORBIDDEN` | The root folder cannot be deleted |
 | `NOT_FOUND` | The target row does not exist |
+| `UNAUTHENTICATED` | The call carries no Supabase Auth session |
 | `API_NOT_INSTALLED` | The functions in `api.sql` have not been applied to the database yet |
 
 When the input is invalid **and** the target does not exist, the input error is
@@ -97,7 +99,10 @@ These rules live in the database, not in the browser, so they hold for any clien
 | A folder cannot change its parent | Trigger `folders_reject_parent_change` |
 | A card cannot change its folder | Trigger `cards_reject_folder_change` |
 | `updated_at` moves on every write | Trigger `folders_set_updated_at` and `cards_set_updated_at` |
-| Only one root folder exists | Partial unique index `folders_one_root` |
+| Every row belongs to one account | `owner_id` on both tables, set from `auth.uid()` at creation |
+| Only the owner reaches a row | Every endpoint filters on `owner_id`; another account's row answers `NOT_FOUND` |
+| Anonymous callers are refused | `api_require_user` raises 401; execute is granted to `authenticated` only |
+| One root folder per account | Partial unique index `folders_one_root_per_owner` |
 | Items in a level are ordered by creation time, then by insertion order | Column `ord`, ordered by `created_at asc, ord asc` |
 | One level shows its folders and its cards in one list | The client merges the two arrays and sorts by `created_at asc, ord asc`. Both columns come from the API |
 
@@ -128,8 +133,11 @@ section.
 
 ### 4.1 Reads
 
-**`api_get_root()`** returns the single root folder. The application has exactly
-one root, enforced by the partial unique index.
+**`api_get_root()`** returns the root folder of the caller's tree. Each
+account has exactly one root, enforced by the partial unique index. A new
+account has no tree yet, so the first call builds the starter tree (root
+folder `Software Engineering`, child folder `Integration`, three cards in
+the three mastery states) and returns its root.
 
 **`api_list_level(p_folder)`** returns one level of the tree.
 
@@ -227,15 +235,27 @@ of that level count. A card that is already unmarked is not written, so its
 
 ## 5. Access rules
 
-`source/server/policies.sql` grants the `anon` role no direct access to the
-tables and grants `execute` on the API functions only. Every request therefore
-passes the validation in `api.sql`.
+Accounts come from Supabase Auth. The browser signs in with email and
+password and sends the session token with every call; `auth.uid()` inside
+the database names the caller.
 
-This is the answer to "protect write operations" without adding accounts. The
-product has no login by design and the deployment is a single shared tree, which
-the report lists as a known limitation. What the design does provide is that no
-client can write a row that breaks the rules, because the rules live in the
-database.
+Isolation is enforced in the database, in three layers:
+
+1. `source/server/policies.sql` grants no role direct access to the tables
+   and grants `execute` on the endpoints to the `authenticated` role only.
+   The default grant to `public` is revoked, so an anonymous request is
+   refused before any function body runs.
+2. Every endpoint calls `api_require_user` first, which raises 401 when the
+   token carries no account.
+3. Every query in every endpoint filters on `owner_id = auth.uid()`, and
+   inserts set `owner_id` from the token, never from an argument. A row of
+   another account therefore answers `NOT_FOUND`, exactly like a row that
+   does not exist, on reads (level, tree/search, delete impact) and on
+   writes (create, rename, delete, mastery, favorite, clear marks) alike.
+
+Row level security stays enabled on both tables with no policies, so the
+tables themselves remain closed; the `security definer` functions are the
+only door, and they check the owner on every row they touch.
 
 ## 6. Applying the API to a database
 
@@ -246,15 +266,16 @@ Fresh database:
 \i source/database/schema.sql
 \i source/database/api.sql
 \i source/server/policies.sql
-\i source/database/seed.sql
 ```
 
 `policies.sql` must come after `api.sql`, because its grants name the functions
-that `api.sql` creates.
+that `api.sql` creates. No seed is needed: `api_get_root` builds each new
+account's starter tree on its first sign-in.
 
-Existing database that already has the tables from an earlier `schema.sql`:
-run `source/database/api.sql` only. It is idempotent and contains a small
-migration block that adds the `ord` and `favorite` columns if they are missing.
+Existing shared-tree database: create the account that should own the
+existing tree, put its email into
+`source/database/migrations/20261218_add_auth.sql`, run that migration, then
+run `source/database/api.sql` and `source/server/policies.sql`.
 
 Existing database that already has the API and needs only the way to clear the
 marks of a level: run `source/database/migrations/20261207_add_clear_level_marks.sql`.
@@ -272,5 +293,6 @@ After applying, the database should answer:
 select count(*) from pg_proc where proname like 'api\_%';
 ```
 
-The number must be 18: the fourteen functions of section 4, the three validation
-helpers of section 3 and the error helper `api_fail`.
+The number must be 19: the fourteen functions of section 4, the three
+validation helpers of section 3, the error helper `api_fail` and
+`api_require_user`.

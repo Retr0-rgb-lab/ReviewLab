@@ -488,3 +488,16 @@ export function useLevel(folderId) {
 export function useTree() {
     return useSyncExternalStore(subscribe, getTree, getTree)
 }
+
+// Forget everything the cache holds. Called when the signed-in account
+// changes, so one account's tree can never be shown to the next account on
+// the same browser, even for the moment before the first load finishes.
+export function resetDataStore() {
+    levels.clear()
+    tails.clear()
+    fieldSeq.clear()
+    rootState = { seq: rootState.seq + 1, snapshot: EMPTY_ROOT }
+    treeState = { seq: treeState.seq + 1, dirty: false, server: null, snapshot: EMPTY_TREE, inflight: null }
+    rootInflight = null
+    emit()
+}

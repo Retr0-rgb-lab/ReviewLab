@@ -18,6 +18,12 @@
 --     object in public and never to a temporary object or to a schema that
 --     another role controls.
 --
+-- Every endpoint first calls api_require_user, which reads the caller from
+-- the Supabase Auth token (auth.uid()) and refuses anonymous callers with
+-- 401. Every query then filters on owner_id, so one account can only ever
+-- see and change its own tree; another account's row answers NOT_FOUND,
+-- exactly like a row that does not exist.
+--
 -- Failures go through api_fail. It sets the SQLSTATE to PT400, PT403 or
 -- PT404, PostgREST maps the PT prefix to the HTTP status, and the message is
 -- always `CODE: sentence`, so the client can test the code and show the
@@ -73,6 +79,29 @@ begin
             add column favorite boolean not null default false;
     end if;
 
+    -- The owner of every row. The column is added without a constraint here,
+    -- because a database from before accounts holds rows with no owner yet;
+    -- source/database/migrations/20261218_add_auth.sql claims those rows for
+    -- one account and then makes the column not null with its foreign key.
+    -- On a fresh database schema.sql has already created it that way.
+    if not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'folders'
+          and column_name = 'owner_id'
+    ) then
+        alter table folders add column owner_id uuid;
+    end if;
+
+    if not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'cards'
+          and column_name = 'owner_id'
+    ) then
+        alter table cards add column owner_id uuid;
+    end if;
+
     -- The column may already exist with the default of an older per table
     -- sequence. Point it at the shared one either way.
     execute 'alter table folders alter column ord set default nextval(''public.reviewlab_ord_seq'')';
@@ -96,6 +125,19 @@ drop index if exists public.cards_folder_created;
 create index if not exists cards_folder_created
     on cards (folder_id, created_at, ord);
 
+-- One root folder per account, not one root folder in the whole database.
+-- The index of the shared-tree version is dropped and rebuilt on owner_id.
+drop index if exists public.folders_one_root;
+create unique index if not exists folders_one_root_per_owner
+    on folders (owner_id)
+    where parent_id is null;
+
+create index if not exists folders_owner_parent
+    on folders (owner_id, parent_id, created_at, ord);
+
+create index if not exists cards_owner_folder
+    on cards (owner_id, folder_id, created_at, ord);
+
 -- ---------------------------------------------------------------------------
 -- api_fail: the one place where an error is raised.
 --
@@ -113,6 +155,34 @@ as $$
 begin
     raise exception '%: %', p_code, p_message
         using errcode = 'PT' || p_status::text;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- api_require_user: who is calling.
+--
+-- Supabase Auth puts the account id in the request token; auth.uid() reads
+-- it. Without a token the caller is anonymous and every endpoint refuses
+-- with 401 before it looks at any row. The endpoints filter on the returned
+-- id, so the isolation does not depend on the client behaving.
+-- ---------------------------------------------------------------------------
+
+create or replace function api_require_user()
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+    v_owner uuid;
+begin
+    v_owner := auth.uid();
+
+    if v_owner is null then
+        perform api_fail(401, 'UNAUTHENTICATED', 'Sign in to use ReviewLab.');
+    end if;
+
+    return v_owner;
 end;
 $$;
 
@@ -203,7 +273,14 @@ $$;
 -- Read endpoints.
 -- ---------------------------------------------------------------------------
 
--- api_get_root: the single root folder of the tree.
+-- api_get_root: the root folder of the caller's tree.
+--
+-- A new account has no tree yet, so the first call builds the starter tree
+-- (the same shape seed.sql used to build by hand: one root folder, one child
+-- folder, three cards in the three mastery states) and returns its root.
+-- Every later call finds the root and returns it. The unique index
+-- folders_one_root_per_owner keeps two racing first calls from building two
+-- trees: the loser gets a unique violation, which the client retries once.
 create or replace function api_get_root()
 returns jsonb
 language plpgsql
@@ -211,16 +288,37 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_row folders%rowtype;
+    v_topic folders%rowtype;
 begin
+    v_owner := api_require_user();
+
     select f.* into v_row
     from folders f
-    where f.parent_id is null
+    where f.owner_id = v_owner
+      and f.parent_id is null
     order by f.created_at asc, f.ord asc
     limit 1;
 
     if not found then
-        perform api_fail(404, 'NOT_FOUND', 'The root folder does not exist.');
+        insert into folders (name, owner_id)
+        values ('Software Engineering', v_owner)
+        returning * into v_row;
+
+        insert into folders (name, parent_id, owner_id)
+        values ('Integration', v_row.id, v_owner)
+        returning * into v_topic;
+
+        insert into cards (title, body, folder_id, mastery, owner_id)
+        values
+            ('What is a requirement?',
+             'A condition or capability needed by the user.',
+             v_row.id, 'mastered', v_owner),
+            ('What is integration?',
+             'Assembling components into one system.',
+             v_topic.id, 'unmastered', v_owner),
+            ('What is configuration?', '', v_topic.id, 'unmarked', v_owner);
     end if;
 
     return jsonb_build_object(
@@ -245,13 +343,17 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_folder folders%rowtype;
     v_folders jsonb;
     v_cards jsonb;
 begin
+    v_owner := api_require_user();
+
     select f.* into v_folder
     from folders f
-    where f.id = p_folder;
+    where f.id = p_folder
+      and f.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'That folder does not exist.');
@@ -273,7 +375,8 @@ begin
     )
     into v_folders
     from folders f
-    where f.parent_id = p_folder;
+    where f.parent_id = p_folder
+      and f.owner_id = v_owner;
 
     select coalesce(
         jsonb_agg(
@@ -294,7 +397,8 @@ begin
     )
     into v_cards
     from cards c
-    where c.folder_id = p_folder;
+    where c.folder_id = p_folder
+      and c.owner_id = v_owner;
 
     return jsonb_build_object(
         'folder', jsonb_build_object(
@@ -321,9 +425,12 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_folders jsonb;
     v_cards jsonb;
 begin
+    v_owner := api_require_user();
+
     select coalesce(
         jsonb_agg(
             jsonb_build_object(
@@ -339,7 +446,8 @@ begin
         '[]'::jsonb
     )
     into v_folders
-    from folders f;
+    from folders f
+    where f.owner_id = v_owner;
 
     select coalesce(
         jsonb_agg(
@@ -359,7 +467,8 @@ begin
         '[]'::jsonb
     )
     into v_cards
-    from cards c;
+    from cards c
+    where c.owner_id = v_owner;
 
     return jsonb_build_object(
         'folders', v_folders,
@@ -380,10 +489,13 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_folder_count int;
     v_card_count int;
 begin
-    perform 1 from folders f where f.id = p_folder;
+    v_owner := api_require_user();
+
+    perform 1 from folders f where f.id = p_folder and f.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'That folder does not exist.');
@@ -392,11 +504,12 @@ begin
     with recursive subtree as (
         select f.id
         from folders f
-        where f.id = p_folder
+        where f.id = p_folder and f.owner_id = v_owner
         union all
         select child.id
         from folders child
         join subtree s on child.parent_id = s.id
+        where child.owner_id = v_owner
     )
     select count(*)::int
     into v_folder_count
@@ -405,16 +518,18 @@ begin
     with recursive subtree as (
         select f.id
         from folders f
-        where f.id = p_folder
+        where f.id = p_folder and f.owner_id = v_owner
         union all
         select child.id
         from folders child
         join subtree s on child.parent_id = s.id
+        where child.owner_id = v_owner
     )
     select count(*)::int
     into v_card_count
     from cards c
-    where c.folder_id in (select s.id from subtree s);
+    where c.folder_id in (select s.id from subtree s)
+      and c.owner_id = v_owner;
 
     return jsonb_build_object(
         'folder_count', v_folder_count,
@@ -435,19 +550,21 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_name text;
     v_row folders%rowtype;
 begin
+    v_owner := api_require_user();
     v_name := api_check_text(p_name, 'Folder name');
 
-    perform 1 from folders f where f.id = p_parent;
+    perform 1 from folders f where f.id = p_parent and f.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'The parent folder does not exist.');
     end if;
 
-    insert into folders (name, parent_id)
-    values (v_name, p_parent)
+    insert into folders (name, parent_id, owner_id)
+    values (v_name, p_parent, v_owner)
     returning * into v_row;
 
     return jsonb_build_object(
@@ -469,14 +586,17 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_name text;
     v_row folders%rowtype;
 begin
+    v_owner := api_require_user();
     v_name := api_check_text(p_name, 'Folder name');
 
     update folders f
     set name = v_name
     where f.id = p_id
+      and f.owner_id = v_owner
     returning * into v_row;
 
     if not found then
@@ -507,11 +627,15 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_row folders%rowtype;
 begin
+    v_owner := api_require_user();
+
     select f.* into v_row
     from folders f
-    where f.id = p_id;
+    where f.id = p_id
+      and f.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'That folder does not exist.');
@@ -525,7 +649,7 @@ begin
         );
     end if;
 
-    delete from folders f where f.id = p_id;
+    delete from folders f where f.id = p_id and f.owner_id = v_owner;
 
     return jsonb_build_object('deleted', true);
 end;
@@ -542,16 +666,19 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_row cards%rowtype;
 begin
-    perform 1 from folders f where f.id = p_folder;
+    v_owner := api_require_user();
+
+    perform 1 from folders f where f.id = p_folder and f.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'That folder does not exist.');
     end if;
 
-    insert into cards (title, body, folder_id, mastery)
-    values ('New page', '', p_folder, 'unmarked')
+    insert into cards (title, body, folder_id, mastery, owner_id)
+    values ('New page', '', p_folder, 'unmarked', v_owner)
     returning * into v_row;
 
     return jsonb_build_object(
@@ -576,14 +703,17 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_title text;
     v_row cards%rowtype;
 begin
+    v_owner := api_require_user();
     v_title := api_check_text(p_title, 'Card title');
 
     update cards c
     set title = v_title
     where c.id = p_id
+      and c.owner_id = v_owner
     returning * into v_row;
 
     if not found then
@@ -612,14 +742,17 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_body text;
     v_row cards%rowtype;
 begin
+    v_owner := api_require_user();
     v_body := api_check_body(p_body);
 
     update cards c
     set body = v_body
     where c.id = p_id
+      and c.owner_id = v_owner
     returning * into v_row;
 
     if not found then
@@ -653,14 +786,17 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_mastery text;
     v_row cards%rowtype;
 begin
+    v_owner := api_require_user();
     v_mastery := api_check_mastery(p_mastery);
 
     select c.* into v_row
     from cards c
-    where c.id = p_id;
+    where c.id = p_id
+      and c.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'That card does not exist.');
@@ -670,6 +806,7 @@ begin
         update cards c
         set mastery = v_mastery
         where c.id = p_id
+          and c.owner_id = v_owner
         returning * into v_row;
     end if;
 
@@ -693,8 +830,8 @@ $$;
 -- writes the row, so updated_at moves and the card comes to the top of the
 -- search results, which are grouped by the last change.
 --
--- The caller is the anon role, which has no grant on the tables, so the
--- function runs as its owner and is the only way in.
+-- The caller is the authenticated role, which has no grant on the tables,
+-- so the function runs as its owner and is the only way in.
 create or replace function api_set_favorite(p_id uuid, p_favorite boolean)
 returns jsonb
 language plpgsql
@@ -702,8 +839,11 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_row cards%rowtype;
 begin
+    v_owner := api_require_user();
+
     if p_favorite is null then
         perform api_fail(
             400,
@@ -714,7 +854,8 @@ begin
 
     select c.* into v_row
     from cards c
-    where c.id = p_id;
+    where c.id = p_id
+      and c.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'That card does not exist.');
@@ -723,6 +864,7 @@ begin
     update cards c
     set favorite = p_favorite
     where c.id = p_id
+      and c.owner_id = v_owner
     returning * into v_row;
 
     return jsonb_build_object(
@@ -746,14 +888,18 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+declare
+    v_owner uuid;
 begin
-    perform 1 from cards c where c.id = p_id;
+    v_owner := api_require_user();
+
+    perform 1 from cards c where c.id = p_id and c.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'That card does not exist.');
     end if;
 
-    delete from cards c where c.id = p_id;
+    delete from cards c where c.id = p_id and c.owner_id = v_owner;
 
     return jsonb_build_object('deleted', true);
 end;
@@ -775,9 +921,12 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+    v_owner uuid;
     v_cleared int;
 begin
-    perform 1 from folders f where f.id = p_folder;
+    v_owner := api_require_user();
+
+    perform 1 from folders f where f.id = p_folder and f.owner_id = v_owner;
 
     if not found then
         perform api_fail(404, 'NOT_FOUND', 'That folder does not exist.');
@@ -786,6 +935,7 @@ begin
     update cards c
     set mastery = 'unmarked'
     where c.folder_id = p_folder
+      and c.owner_id = v_owner
       and c.mastery <> 'unmarked';
 
     get diagnostics v_cleared = row_count;

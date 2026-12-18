@@ -23,12 +23,14 @@ import Overlay from './components/Overlay.jsx'
 import SearchPalette from './components/SearchPalette.jsx'
 import { isOverlayOpen } from './overlayStack.js'
 import FileView from './views/FileView.jsx'
+import AuthView from './views/AuthView.jsx'
+import { currentSession, onSessionChange, signOut } from './auth.js'
 import { errorText } from './views/treeHelpers.js'
 import ZenView from './views/ZenView.jsx'
 import StatsView from './views/StatsView.jsx'
 import { deleteCard, deleteFolder, removalConfirmText } from './views/fileActions.js'
 import { fetchDeleteImpact } from './views/levelActions.js'
-import { getRoot, loadLevel, loadRoot, loadTree, setReporter, subscribe, useTree } from './dataStore.js'
+import { getRoot, loadLevel, loadRoot, loadTree, resetDataStore, setReporter, subscribe, useTree } from './dataStore.js'
 import {
     FOLDER_ITEM_PATTERN,
     FOLDER_PATTERN,
@@ -191,7 +193,7 @@ function StatsRoute(props) {
     )
 }
 
-function ReviewLab() {
+function ReviewLab({ session }) {
     const navigate = useNavigate()
     const [theme, setTheme] = useState(readStoredTheme)
     const [error, setError] = useState('')
@@ -452,15 +454,81 @@ function ReviewLab() {
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </AppShell>
+            <div className="app-account">
+                <span className="app-account__email">{session.user.email}</span>
+                <button
+                    type="button"
+                    className="app-account__sign-out"
+                    onClick={async () => {
+                        const result = await signOut()
+                        if (result.error) {
+                            setError(result.error.message)
+                        }
+                    }}
+                >
+                    Sign out
+                </button>
+            </div>
             {deleteDialog}
         </div>
     )
 }
 
 export default function App() {
+    const [theme] = useState(readStoredTheme)
+    // undefined while the stored session is being read, then the session or
+    // null. The workspace is only shown with a session: the database refuses
+    // anonymous calls, and each account sees only its own tree.
+    const [session, setSession] = useState(undefined)
+
+    useEffect(() => {
+        let cancelled = false
+        currentSession().then((restored) => {
+            if (!cancelled) {
+                setSession((current) => (current === undefined ? restored : current))
+            }
+        })
+        const unsubscribe = onSessionChange((next) => {
+            setSession((current) => {
+                const currentId = current && current.user ? current.user.id : null
+                const nextId = next && next.user ? next.user.id : null
+                if (current !== undefined && currentId !== nextId) {
+                    // A different account, or none: forget the cached tree so
+                    // it can never be shown to the next account.
+                    resetDataStore()
+                }
+                return next
+            })
+        })
+        return () => {
+            cancelled = true
+            unsubscribe()
+        }
+    }, [])
+
+    if (session === undefined) {
+        return (
+            <div className={`app-root app-root--${theme === 'Dark' ? 'dark' : 'white'}`} data-theme={theme}>
+                <div className="state state--skeleton" role="status">
+                    <div className="state__skeleton-card" aria-hidden="true">
+                        <span className="state__skeleton-line" />
+                        <span className="state__skeleton-line state__skeleton-line--short" />
+                    </div>
+                    <span className="visually-hidden">Loading…</span>
+                </div>
+            </div>
+        )
+    }
+    if (!session) {
+        return (
+            <div className={`app-root app-root--${theme === 'Dark' ? 'dark' : 'white'}`} data-theme={theme}>
+                <AuthView />
+            </div>
+        )
+    }
     return (
         <BrowserRouter>
-            <ReviewLab />
+            <ReviewLab session={session} />
         </BrowserRouter>
     )
 }

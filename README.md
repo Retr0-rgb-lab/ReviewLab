@@ -1,19 +1,24 @@
 # ReviewLab
 
-ReviewLab is a single-user study app for the COMP3421 project of Huang Haoran
-(24101322D). A file tree holds folders and cards. The ordinary view browses one
+ReviewLab is a study app for the COMP3421 project of Huang Haoran
+(24101322D). Each account has its own workspace: a user only ever sees and
+changes their own folders and cards. A file tree holds folders and cards. The ordinary view browses one
 level, the zen mode reviews one card at a time, and the statistics view shows
 the marks of the current level. Going through every card of a level once closes
 a pass in the zen mode, and the statistics view can clear the marks of a level
 so that another round can start.
 
-The browser talks to Supabase only. There is no second server and no login.
+The browser talks to Supabase only. There is no second server. Accounts come
+from Supabase Auth (email and password), and the database functions filter
+every read and write on the signed-in account, so workspaces are isolated in
+the database and not only in the interface.
 
 ## Prerequisites
 
 - Node.js 22.x (the development machine used 24.x; the build targets the ES2020
   output of Vite 7).
-- A Supabase project with the two tables of `source/database/schema.sql`.
+- A Supabase project with Auth enabled (email provider) and the two tables
+  of `source/database/schema.sql`.
 - A Vercel account, only for a deployment.
 - A current Chrome, Firefox, Edge or Safari. The layout is usable from 360px
   wide.
@@ -43,16 +48,21 @@ git; `.env.example` is committed.
 
 ## Database Setup
 
-Run the four files in the Supabase SQL editor, in this order. The order matters:
-`policies.sql` grants execute on the functions that `api.sql` creates, so it
-must come second.
+Run the three files in the Supabase SQL editor, in this order. The order
+matters: `policies.sql` grants execute on the functions that `api.sql`
+creates, so it must come after it.
 
-1. `source/database/schema.sql` — the two tables, the constraints, the triggers
-   and the indexes.
-2. `source/database/api.sql` — the fourteen endpoints and the four helper
-   functions.
-3. `source/server/policies.sql` — the access rules and the grants.
-4. `source/database/seed.sql` — only when the tree is empty.
+1. `source/database/schema.sql` — the two tables with their `owner_id`
+   columns, the constraints, the triggers and the indexes.
+2. `source/database/api.sql` — the fourteen endpoints and the five helper
+   functions. Every endpoint requires a signed-in account and filters on its
+   `owner_id`.
+3. `source/server/policies.sql` — the access rules and the grants. Only the
+   `authenticated` role may execute the endpoints.
+
+No seed run is needed: the first time an account signs in, `api_get_root`
+builds its starter tree. `source/database/seed.sql` remains for building the
+same starter tree for one named account by hand.
 
 Check the result:
 
@@ -60,15 +70,24 @@ Check the result:
 select count(*) from pg_proc where proname like 'api\_%';
 ```
 
-The answer must be 18: fourteen endpoints, three validation helpers and
-`api_fail`. The seed builds one new tree, so do not run it on a tree that
-already has data.
+The answer must be 19: fourteen endpoints, three validation helpers,
+`api_fail` and `api_require_user`.
 
-A database that already runs the API and only needs the way to clear the marks
-of a level can run
-`source/database/migrations/20261207_add_clear_level_marks.sql` instead of the
-four files. It adds one function and its grant, and it can be run more than
-once.
+A database that already runs the older shared-tree version is upgraded in
+this order:
+
+1. Create the account that should own the existing tree (Supabase dashboard,
+   Authentication → Users), and put its email into
+   `source/database/migrations/20261218_add_auth.sql` where the file says
+   `REPLACE_WITH_YOUR_EMAIL`.
+2. Run that migration. It adds `owner_id`, claims every existing row for
+   that account, and makes the column required.
+3. Run `source/database/api.sql`, then `source/server/policies.sql`.
+
+A database that already runs the API and only needs the way to clear the
+marks of a level can run
+`source/database/migrations/20261207_add_clear_level_marks.sql` instead. It
+adds one function and its grant, and it can be run more than once.
 
 ## Run
 
@@ -89,15 +108,25 @@ npx vite preview
 
 ## Test Accounts
 
-There are no accounts. The product has no login by design, so the deployment is
-one shared tree: anyone with the address can read and change it. That is a known
-limitation, not a missing feature.
+Register in the application with any email address and a password of at
+least six characters, then sign in. If the Supabase project asks for email
+confirmation, confirm the address first (Authentication → Providers → Email
+controls this; turning confirmation off makes registration sign in at once,
+which is convenient for a demonstration).
 
-To see data, either run `source/database/seed.sql` for a fresh tree or open the
-deployed address and use the tree that is already there. The seed holds one root
-folder `Software Engineering`, a child folder `Integration`, and three cards: one
+The first sign-in builds the account's starter tree: one root folder
+`Software Engineering`, a child folder `Integration`, and three cards: one
 mastered, one not mastered, one unmarked with an empty body. The data is
 fictional and contains no real names or personal information.
+
+To check the isolation, register a second account: it gets its own starter
+tree, and neither account can see or change the other's folders or cards —
+not in the ordinary view, the search, the zen mode or the statistics, and
+not by calling the API functions directly with the other account's ids.
+Anonymous calls are refused.
+
+No test account password is written in this repository. Create the accounts
+you need in the application or in Authentication → Users.
 
 The API checks read the publishable key from the local `source/.env`; the key is
 not written into this document.
@@ -117,9 +146,10 @@ project before a demonstration.
 
 ## Known Limitations
 
-1. **No login.** The deployment is a shared tree; anyone with the address can
-   change it. The database rules still hold for every client, because the
-   browser can only call the functions of `source/database/api.sql`.
+1. **Email accounts only.** Sign-in is email and password through Supabase
+   Auth. There is no password reset page, no social login and no sharing:
+   a workspace belongs to exactly one account and cannot be shared or
+   transferred.
 2. **No spaced repetition and no history.** A card has three states: unmarked,
    mastered and not mastered. Rounds are not stored, and a review pass lives in
    the browser only while the zen mode is open.

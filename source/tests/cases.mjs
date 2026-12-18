@@ -883,7 +883,7 @@ check('V.7', 'the endpoint that clears the marks is defined, granted and documen
     const policies = readFileSync(resolve(__SOURCE_DIR__, 'server', 'policies.sql'), 'utf8')
     const doc = readFileSync(resolve(__SOURCE_DIR__, 'API.md'), 'utf8')
     assert.match(api, /create or replace function api_clear_level_marks\(p_folder uuid\)/)
-    assert.match(policies, /grant execute on function api_clear_level_marks\(uuid\) to anon;/)
+    assert.match(policies, /grant execute on function api_clear_level_marks\(uuid\) to authenticated;/)
     assert.match(doc, /api_clear_level_marks/)
 })
 
@@ -898,4 +898,81 @@ check('P.4', 'zen mode picks the route item, then handed item, then oldest card 
     assert.equal(resolveInitialIndex(cards, null, 'c-mid'), 2)
     assert.equal(resolveInitialIndex(cards, null, null), 1)
     assert.equal(resolveInitialIndex([], 'c-late', 'c-mid'), 0)
+})
+
+// ---------------------------------------------------------------- accounts
+
+check('AU.1', 'the sign-in form checks the email and the password before calling', async () => {
+    const { authInputProblem } = await import('../client/src/auth.js')
+    assert.match(authInputProblem('', 'secret1'), /email/)
+    assert.match(authInputProblem('not-an-email', 'secret1'), /email/)
+    assert.match(authInputProblem('a@example.com', '123'), /at least 6/)
+    assert.equal(authInputProblem(' a@example.com ', 'secret1'), '')
+})
+
+check('AU.2', 'sign-in and registration call Supabase Auth with the trimmed email', async () => {
+    const { register, signIn, signOut } = await import('../client/src/auth.js')
+    const { authCalls, authStub, resetAuth } = await import('./stubs/supabase.js')
+    resetAuth()
+    const signedIn = await signIn(' a@example.com ', 'secret1')
+    assert.equal(signedIn.session.user.email, 'a@example.com')
+    assert.deepEqual(authCalls[0], {
+        name: 'signInWithPassword',
+        credentials: { email: 'a@example.com', password: 'secret1' },
+    })
+    const registered = await register('b@example.com', 'secret1')
+    assert.equal(registered.needsConfirmation, false)
+    authStub.signUpSession = null
+    const waiting = await register('c@example.com', 'secret1')
+    assert.equal(waiting.needsConfirmation, true)
+    await signOut()
+    assert.equal(authCalls.at(-1).name, 'signOut')
+    resetAuth()
+})
+
+check('AU.3', 'auth failures become sentences a new user can act on', async () => {
+    const { authErrorText, signIn } = await import('../client/src/auth.js')
+    const { authStub, resetAuth } = await import('./stubs/supabase.js')
+    assert.match(authErrorText({ message: 'Invalid login credentials' }), /do not match/)
+    assert.match(authErrorText({ message: 'Email not confirmed' }), /Confirm your email/)
+    assert.match(authErrorText({ message: 'User already registered' }), /already has an account/)
+    resetAuth()
+    authStub.signInError = { message: 'Invalid login credentials' }
+    const failed = await signIn('a@example.com', 'wrong-pass')
+    assert.match(failed.error.message, /do not match/)
+    resetAuth()
+})
+
+check('AU.4', 'every endpoint requires a signed-in owner and filters on it', () => {
+    const api = readFileSync(resolve(__SOURCE_DIR__, 'database', 'api.sql'), 'utf8')
+    const endpoints = [
+        'api_get_root', 'api_list_level', 'api_list_tree', 'api_delete_impact',
+        'api_create_folder', 'api_rename_folder', 'api_delete_folder',
+        'api_create_card', 'api_rename_card', 'api_update_card_body',
+        'api_set_mastery', 'api_set_favorite', 'api_delete_card',
+        'api_clear_level_marks',
+    ]
+    for (const name of endpoints) {
+        const start = api.indexOf(`create or replace function ${name}(`)
+        assert.notEqual(start, -1, `${name} is defined`)
+        const body = api.slice(start, api.indexOf('\n$$;', start))
+        assert.match(body, /api_require_user\(\)/, `${name} requires a user`)
+        assert.match(body, /owner_id/, `${name} filters on owner_id`)
+    }
+    assert.match(api, /auth\.uid\(\)/)
+    assert.match(api, /UNAUTHENTICATED/)
+})
+
+check('AU.5', 'only the authenticated role may execute the endpoints', () => {
+    const policies = readFileSync(resolve(__SOURCE_DIR__, 'server', 'policies.sql'), 'utf8')
+    assert.doesNotMatch(policies, /grant execute on function api_\w+\([^)]*\) to anon;/)
+    assert.match(policies, /grant execute on function api_get_root\(\) to authenticated;/)
+    assert.match(policies, /grant execute on function api_clear_level_marks\(uuid\) to authenticated;/)
+    assert.match(policies, /revoke execute on function api_require_user\(\) from public;/)
+})
+
+check('AU.6', 'the schema gives every row an owner and one root per owner', () => {
+    const schema = readFileSync(resolve(__SOURCE_DIR__, 'database', 'schema.sql'), 'utf8')
+    assert.equal(schema.match(/owner_id uuid not null references auth\.users/g).length, 2)
+    assert.match(schema, /folders_one_root_per_owner/)
 })

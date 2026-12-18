@@ -371,6 +371,29 @@ the keyboard handling and one in a style sheet.
 | MiniMax Code | `ai-use.md` | The model of this round and of 7 December 2026, the fourteen endpoints in the contract check, the record that the SQL was applied and verified, the report, and this list. |
 | Antigravity (Gemini) | `docs/report/figures/`, `docs/report/report.tex`, `report.pdf`, `README.md`, `ai-use.md` | Seeded clean demo data via Supabase RPC, ran live headless Chromium CDP verification on `https://review-lab-nine.vercel.app` (1440/768/360 px overflow, 44 px tap targets, blank-title guard, hard-reload persistence, zero console errors), captured 12 fresh screenshots, overhauled `report.tex` to fix specification/code mismatches and cite all figures/tables/listings cleanly, compiled `report.pdf`, and synced `README.md`. |
 
+## Muse (Meta AI), 18 December 2026
+
+The accounts round, on the branch `feature/auth`. The student asked for
+user login whose purpose is workspace isolation: each account sees and
+changes only its own folders and cards. The work was done by Muse Spark
+(Meta AI) in one session; the student reviewed the branch before merging.
+Nothing was applied to the live Supabase project in this round: the
+database changes are SQL files only, to be run by the student.
+
+| Tool | File | Purpose |
+|---|---|---|
+| Muse | `source/database/schema.sql` | `owner_id` on both tables (foreign key to `auth.users`), one root per owner, owner indexes. |
+| Muse | `source/database/api.sql` | `api_require_user` (401 for anonymous callers); all fourteen endpoints filter on `owner_id`; `api_get_root` builds a new account's starter tree on first sign-in. |
+| Muse | `source/server/policies.sql` | Execute on the endpoints for the `authenticated` role only; the default grant to `public` and the old `anon` grants revoked. |
+| Muse | `source/database/migrations/20261218_add_auth.sql` | Upgrade for the existing shared-tree database: adds `owner_id`, claims the existing rows for one named account, makes the column required. |
+| Muse | `source/database/seed.sql` | Rewritten for the account model: builds the starter tree for one named account by hand; normally not needed. |
+| Muse | `source/client/src/auth.js` | The Supabase Auth wrapper: session, sign in, register, sign out, form checks and error sentences. |
+| Muse | `source/client/src/views/AuthView.jsx`, `source/client/src/views/AuthView.css` | The sign-in and registration page, in the existing warm-paper design tokens. |
+| Muse | `source/client/src/App.jsx` | Session gate: the workspace is shown only with a session; account bar with sign out. |
+| Muse | `source/client/src/dataStore.js` | `resetDataStore`, so a cached tree is forgotten when the account changes. |
+| Muse | `source/tests/cases.mjs`, `source/tests/stubs/supabase.js` | Checks AU.1 to AU.6 and the auth stub they run against. |
+| Muse | `README.md`, `source/API.md`, `ai-use.md` | Accounts, test-account and isolation documentation; this record. |
+
 ## How the code was verified
 
 The specification and the assessment guide ask how the AI written code was
@@ -451,6 +474,18 @@ checked. These are the checks that were run.
 - The deployment after the push of 9 December 2026: the address serves the
   bundle `assets/index-Dse9jgrH.js`, the same asset name as the local build of
   the same source.
+
+- The accounts round on `feature/auth` (18 December 2026): `cd source &&
+  npm test` runs 87 checks, 87 passed, 0 failed. The six new ones (AU.1 to
+  AU.6) cover the sign-in form checks, the calls the client sends to
+  Supabase Auth, the error sentences, and — by reading the SQL files — that
+  every endpoint requires a user and filters on `owner_id`, that only the
+  `authenticated` role may execute the endpoints, and that the schema gives
+  every row an owner. `npm run build` succeeds. The five SQL files parse
+  with a PostgreSQL parser. The live behaviour — registration, email
+  confirmation, and two accounts failing to reach each other's rows through
+  the real API — was not run against a Supabase project in this round and
+  still has to be checked after the migration is applied.
 
 ## Third-party code
 

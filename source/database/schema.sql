@@ -2,7 +2,8 @@
 --
 -- Two entities: folders and cards. A card belongs to one folder, a folder
 -- belongs to one folder or to none, and the folder without a parent is the
--- single root of the tree.
+-- root of its owner's tree. Every row carries owner_id, the Supabase Auth
+-- account it belongs to, so each account has its own tree.
 --
 -- This file describes a fresh database. It can be run again on a database
 -- that was created from it without failing (create ... if not exists, drop
@@ -67,6 +68,7 @@ $$;
 
 create table if not exists folders (
     id uuid primary key default gen_random_uuid(),
+    owner_id uuid not null references auth.users (id) on delete cascade,
     name text not null,
     parent_id uuid references folders(id) on delete cascade,
     ord bigint not null default nextval('public.reviewlab_ord_seq'),
@@ -81,6 +83,7 @@ create table if not exists folders (
 
 create table if not exists cards (
     id uuid primary key default gen_random_uuid(),
+    owner_id uuid not null references auth.users (id) on delete cascade,
     title text not null,
     body text not null default '',
     folder_id uuid not null references folders (id) on delete cascade,
@@ -111,10 +114,16 @@ alter table cards
 -- The sequence is shared by the two tables, so it cannot be owned by one
 -- column. It stays behind if the tables are dropped.
 
---Only one root node is allowed
-create unique index if not exists folders_one_root
-    on folders ((true))
+-- One root folder per account.
+create unique index if not exists folders_one_root_per_owner
+    on folders (owner_id)
     where parent_id is null;
+
+create index if not exists folders_owner_parent
+    on folders (owner_id, parent_id, created_at, ord);
+
+create index if not exists cards_owner_folder
+    on cards (owner_id, folder_id, created_at, ord);
 
 -- A level is read as parent_id, then ordered by created_at and by ord.
 create index if not exists folders_parent_created
